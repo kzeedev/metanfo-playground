@@ -2,5 +2,5 @@ package web
 
 import "embed"
 
-//go:embed all:*.html
+//go:embed index.html styles.css app.js assets
 var FS embed.FS

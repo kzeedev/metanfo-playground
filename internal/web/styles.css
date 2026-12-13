@@ -1,0 +1,228 @@
+:root {
+  --bg-primary: #0b111a;
+  --bg-surface: #131c2b;
+  --bg-code: #090e17;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --accent-cyan: #06b6d4;
+  --accent-cyan-hover: #0891b2;
+  --accent-amber: #f59e0b;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: "Inter", "Vazirmatn", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Custom subtle scrollbars */
+.carousel-track {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-snap-type: x proximity;
+}
+
+.carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-card {
+  scroll-snap-align: start;
+}
+
+/* Glassmorphism & surfaces */
+.glass-nav {
+  background: rgba(11, 17, 26, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.glass-panel {
+  background: rgba(19, 28, 43, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border-subtle);
+}
+
+.glass-icon-btn {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.glass-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(6, 182, 212, 0.5);
+}
+
+/* Hero & Detail Backdrop Gradients */
+.hero-gradient-left {
+  background: linear-gradient(90deg, #0b111a 0%, rgba(11, 17, 26, 0.88) 38%, rgba(11, 17, 26, 0.35) 70%, rgba(11, 17, 26, 0.12) 100%);
+}
+
+.hero-gradient-bottom {
+  background: linear-gradient(180deg, rgba(11, 17, 26, 0.15) 0%, rgba(11, 17, 26, 0.35) 55%, #0b111a 100%);
+}
+
+.card-gradient-bottom {
+  background: linear-gradient(180deg, rgba(11, 17, 26, 0) 20%, rgba(11, 17, 26, 0.78) 72%, rgba(11, 17, 26, 0.96) 100%);
+}
+
+/* Native Modal Dialog: prevent scroll chaining and style backdrop */
+dialog.providers-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 1rem;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  max-width: 32rem;
+  width: calc(100% - 2rem);
+  max-height: calc(100dvh - 3rem);
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+}
+
+dialog.providers-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.providers-dialog::backdrop {
+  background-color: rgba(5, 9, 15, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #131c2b 25%, #1d2a40 50%, #131c2b 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+
+/* Highlight.js dark theme tuned to #090E17 + Go Cyan / Amber */
+.code-viewer {
+  background-color: var(--bg-code);
+  border: 1px solid var(--border-subtle);
+}
+
+.code-viewer pre {
+  margin: 0;
+  overflow-x: auto;
+  max-height: 34rem;
+}
+
+.code-viewer code.hljs {
+  background: transparent;
+  padding: 1.25rem;
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: #e2e8f0;
+  display: block;
+}
+
+.hljs-tag {
+  color: #64748b;
+}
+
+.hljs-name {
+  color: #06b6d4;
+  font-weight: 500;
+}
+
+.hljs-attr {
+  color: #f59e0b;
+}
+
+.hljs-string {
+  color: #34d399;
+}
+
+.hljs-number,
+.hljs-literal {
+  color: #fbbf24;
+}
+
+.hljs-meta,
+.hljs-comment {
+  color: #64748b;
+  font-style: italic;
+}
+
+/* Line clamp helpers */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Toast animations */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-item {
+  animation: toast-in 0.2s ease-out forwards;
+}
+
+/* Focus visible styling */
+:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+select option {
+  background-color: #131c2b;
+  color: #f8fafc;
+}
+
+select option:disabled {
+  color: #64748b;
+}

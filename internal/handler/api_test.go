@@ -13,9 +13,11 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/kzeedev/metanfo"
 
 	"github.com/kzeedev/metanfo-playground/internal/service"
+	"github.com/kzeedev/metanfo-playground/internal/web"
 )
 
 type stubProvider struct {
@@ -181,5 +183,26 @@ func TestFetchAndNFOSharedCacheAndOriginalArtworkURLs(t *testing.T) {
 	}
 	if got := tvResp.Header.Get("Content-Disposition"); got != `attachment; filename="tvshow.nfo"` {
 		t.Errorf("tvshow Content-Disposition = %q, want attachment; filename=\"tvshow.nfo\"", got)
+	}
+}
+
+func TestEmbeddedStaticAssetsServed(t *testing.T) {
+	app := fiber.New()
+	app.Get("/*", static.New("", static.Config{
+		FS:         web.FS,
+		IndexNames: []string{"index.html"},
+	}))
+
+	paths := []string{"/", "/styles.css", "/app.js", "/assets/logo.png"}
+	for _, p := range paths {
+		req := httptest.NewRequest(http.MethodGet, p, nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("GET %s failed: %v", p, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s status = %d, want 200", p, resp.StatusCode)
+		}
 	}
 }
