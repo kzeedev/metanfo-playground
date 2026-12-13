@@ -1064,7 +1064,7 @@
           .map(
             (art) => `
             <div class="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-codebg">
-              <div class="flex items-center justify-center overflow-hidden bg-navy/80 p-3 ${art.aspect}">
+              <div class="flex items-center justify-center overflow-hidden bg-navy/80 p-3 h-full ${art.aspect}">
                 <img
                   src="${escapeHTML(art.url)}"
                   alt="${escapeHTML(title)} ${escapeHTML(art.label)}"
