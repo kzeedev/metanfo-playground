@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/gofiber/fiber/v3 v3.7.0
 	github.com/joho/godotenv v1.5.1
-	github.com/kzeedev/metanfo v0.2.0
+	github.com/kzeedev/metanfo v0.2.1
 )
 
 require (
