@@ -110,6 +110,10 @@ func (m *MemoryStore) TopKeys(_ context.Context, limit int) ([]string, error) {
 	return keys, nil
 }
 
+func (m *MemoryStore) Backend() string {
+	return "memory"
+}
+
 func (m *MemoryStore) Close() error {
 	return nil
 }

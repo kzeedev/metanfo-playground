@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+prompts/
+*.nfo
+*.exe
+bin/
+dist/
+tmp/

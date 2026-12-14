@@ -415,3 +415,32 @@ func TestTrendingNowZeroUpstreamAndHitTracking(t *testing.T) {
 		t.Fatalf("upstream fetchCount after trending/featured = %d, want 2 (zero upstream calls)", got)
 	}
 }
+
+func TestHealthEndpoint(t *testing.T) {
+	provider := &stubProvider{name: "anilist", items: map[string]*metanfo.Media{}}
+	app := newTestApp(provider)
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/health", nil))
+	if err != nil {
+		t.Fatalf("GET /api/health failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/health status = %d, want 200", resp.StatusCode)
+	}
+
+	var payload struct {
+		Status string `json:"status"`
+		Cache  string `json:"cache"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode /api/health: %v", err)
+	}
+	if payload.Status != "ok" || payload.Cache != "memory" {
+		t.Fatalf("GET /api/health = %+v, want {Status:ok Cache:memory}", payload)
+	}
+	if got := provider.fetchCount.Load(); got != 0 {
+		t.Fatalf("upstream fetchCount = %d, want 0", got)
+	}
+}

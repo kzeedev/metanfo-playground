@@ -12,6 +12,7 @@ type Store interface {
 	Set(ctx context.Context, key string, value []byte, ttl time.Duration) error
 	IncrementScore(ctx context.Context, key string) error
 	TopKeys(ctx context.Context, limit int) ([]string, error)
+	Backend() string
 	Close() error
 }
 

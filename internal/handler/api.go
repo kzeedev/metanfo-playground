@@ -75,6 +75,7 @@ func newProxyClient(base *http.Client) *http.Client {
 
 func (a *API) RegisterRoutes(app *fiber.App, rateLimiter fiber.Handler) {
 	api := app.Group("/api")
+	api.Get("/health", a.Health)
 	api.Get("/providers", a.Providers)
 	api.Get("/featured", a.Featured)
 	api.Get("/trending", a.Trending)
@@ -141,6 +142,13 @@ type featuredCategoryResponse struct {
 	ID    string                 `json:"id"`
 	Title string                 `json:"title"`
 	Items []featuredItemResponse `json:"items"`
+}
+
+func (a *API) Health(c fiber.Ctx) error {
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"status": "ok",
+		"cache":  a.svc.CacheBackend(),
+	})
 }
 
 func (a *API) Providers(c fiber.Ctx) error {

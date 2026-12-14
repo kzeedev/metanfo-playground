@@ -60,6 +60,10 @@ func (r *RedisStore) TopKeys(ctx context.Context, limit int) ([]string, error) {
 	return r.client.ZRevRange(ctx, trendingSortedSetKey, 0, int64(limit-1)).Result()
 }
 
+func (r *RedisStore) Backend() string {
+	return "redis"
+}
+
 func (r *RedisStore) Close() error {
 	return r.client.Close()
 }

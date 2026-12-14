@@ -192,6 +192,13 @@ func newMediaService(providers []metanfo.Provider, directClient, intlClient *htt
 	}
 }
 
+func (s *MediaService) CacheBackend() string {
+	if s.store != nil {
+		return s.store.Backend()
+	}
+	return "memory"
+}
+
 func (s *MediaService) Close() error {
 	if s.store != nil {
 		return s.store.Close()
