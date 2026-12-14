@@ -67,17 +67,26 @@ var defaultFeaturedSeeds = []featuredCategorySeed{
 		ID:    "movies_tv",
 		Title: "Movies & TV",
 		Items: []featuredSeed{
-			{ID: "tt0816692", MediaType: metanfo.MediaTypeMovie},
-			{ID: "tt0133093", MediaType: metanfo.MediaTypeMovie},
-			{ID: "tt0903747", MediaType: metanfo.MediaTypeTVShow},
+			{ID: "tt11126994", MediaType: metanfo.MediaTypeTVShow}, // Arcane
+			{ID: "tt0816692", MediaType: metanfo.MediaTypeMovie},   // Interstellar
+			{ID: "tt15239678", MediaType: metanfo.MediaTypeMovie},  // Dune: Part Two
+			{ID: "tt0903747", MediaType: metanfo.MediaTypeTVShow},  // Breaking Bad
+			{ID: "tt0133093", MediaType: metanfo.MediaTypeMovie},   // The Matrix
+			{ID: "tt0468569", MediaType: metanfo.MediaTypeMovie},   // The Dark Knight
+			{ID: "tt1375666", MediaType: metanfo.MediaTypeMovie},   // Inception
+			{ID: "tt4574334", MediaType: metanfo.MediaTypeTVShow},  // Stranger Things
 		},
 	},
 	{
 		ID:    "anime",
 		Title: "Anime",
 		Items: []featuredSeed{
-			{ID: "https://anilist.co/anime/16498", MediaType: metanfo.MediaTypeTVShow},
-			{ID: "https://anilist.co/anime/21519", MediaType: metanfo.MediaTypeMovie},
+			{ID: "https://anilist.co/anime/16498", MediaType: metanfo.MediaTypeTVShow},  // Attack on Titan
+			{ID: "https://anilist.co/anime/154587", MediaType: metanfo.MediaTypeTVShow}, // Frieren: Beyond Journey's End
+			{ID: "https://anilist.co/anime/21519", MediaType: metanfo.MediaTypeMovie},   // Your Name.
+			{ID: "https://anilist.co/anime/1535", MediaType: metanfo.MediaTypeTVShow},   // Death Note
+			{ID: "https://anilist.co/anime/101922", MediaType: metanfo.MediaTypeTVShow}, // Demon Slayer
+			{ID: "https://anilist.co/anime/5114", MediaType: metanfo.MediaTypeTVShow},   // Fullmetal Alchemist: Brotherhood
 		},
 	},
 	{
@@ -86,6 +95,13 @@ var defaultFeaturedSeeds = []featuredCategorySeed{
 		Items: []featuredSeed{
 			{ID: "https://telewebion.ir/product/0xc847d4c", MediaType: metanfo.MediaTypeTVShow},
 			{ID: "https://www.namava.ir/series/277479", MediaType: metanfo.MediaTypeTVShow},
+			{ID: "https://www.filimo.com/m/NmKDT", MediaType: metanfo.MediaTypeMovie},
+			{ID: "https://www.filimo.com/m/U2q6m", MediaType: metanfo.MediaTypeMovie},
+			{ID: "https://www.filimo.com/m/94071", MediaType: metanfo.MediaTypeTVShow},
+			{ID: "https://filmnet.ir/contents/scnA7yr", MediaType: metanfo.MediaTypeTVShow},
+			{ID: "https://www.filimo.com/m/85436", MediaType: metanfo.MediaTypeTVShow},
+			{ID: "https://www.namava.ir/series/195315-actor", MediaType: metanfo.MediaTypeTVShow},
+			{ID: "https://www.filimo.com/m/3995", MediaType: metanfo.MediaTypeTVShow},
 		},
 	},
 }
