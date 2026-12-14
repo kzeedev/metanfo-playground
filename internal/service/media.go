@@ -27,6 +27,7 @@ import (
 type ProviderInfo struct {
 	Name           string `json:"name"`
 	SupportsSearch bool   `json:"supports_search"`
+	SupportsFetch  bool   `json:"supports_fetch"`
 }
 
 type FetchResult struct {
@@ -191,6 +192,7 @@ func newMediaService(providers []metanfo.Provider, directClient, intlClient *htt
 		infos = append(infos, ProviderInfo{
 			Name:           p.Name(),
 			SupportsSearch: p.Name() != "telewebion",
+			SupportsFetch:  p.Name() != "imdb",
 		})
 	}
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/kzeedev/metanfo"
+	"github.com/kzeedev/metanfo/provider/imdb"
 	"github.com/kzeedev/metanfo/provider/telewebion"
 
 	"github.com/kzeedev/metanfo-playground/internal/service"
@@ -410,6 +411,7 @@ func handleServiceError(c fiber.Ctx, err error) error {
 	case errors.Is(err, metanfo.ErrProviderNotFound),
 		errors.Is(err, metanfo.ErrUnsupportedID),
 		errors.Is(err, metanfo.ErrUnsupportedMediaType),
+		errors.Is(err, imdb.ErrFetchDisabled),
 		errors.Is(err, telewebion.ErrSearchDisabled):
 		return writeError(c, fiber.StatusBadRequest, err.Error())
 	default:

@@ -232,7 +232,8 @@
     Array.from(els.omnibarProvider.options).forEach((opt) => {
       if (!opt.value) return;
       const supportsSearch = opt.dataset.supportsSearch !== 'false';
-      opt.disabled = !direct && !supportsSearch;
+      const supportsFetch = opt.dataset.supportsFetch !== 'false';
+      opt.disabled = direct ? !supportsFetch : !supportsSearch;
       if (opt.disabled && opt.selected) {
         els.omnibarProvider.value = '';
       }
@@ -256,8 +257,19 @@
     state.providers.forEach((p) => {
       const opt = document.createElement('option');
       opt.value = p.name;
-      opt.dataset.supportsSearch = String(Boolean(p.supports_search));
-      opt.textContent = p.supports_search ? p.name : `${p.name} (fetch only)`;
+      const canSearch = Boolean(p.supports_search);
+      const canFetch = p.supports_fetch !== false;
+      opt.dataset.supportsSearch = String(canSearch);
+      opt.dataset.supportsFetch = String(canFetch);
+      if (canSearch && canFetch) {
+        opt.textContent = p.name;
+      } else if (canFetch) {
+        opt.textContent = `${p.name} (fetch only)`;
+      } else if (canSearch) {
+        opt.textContent = `${p.name} (search only)`;
+      } else {
+        opt.textContent = p.name;
+      }
       els.omnibarProvider.appendChild(opt);
     });
     if (current) {
@@ -273,9 +285,16 @@
     }
     els.providersDialogList.innerHTML = state.providers
       .map((p) => {
-        const badge = p.supports_search
-          ? '<span class="rounded-full border border-cyanbrand/30 bg-cyanbrand/10 px-2.5 py-0.5 text-[11px] font-medium text-cyanbrand">Search + Fetch</span>'
-          : '<span class="rounded-full border border-amberbrand/30 bg-amberbrand/10 px-2.5 py-0.5 text-[11px] font-medium text-amberbrand">Fetch Only</span>';
+        const canSearch = Boolean(p.supports_search);
+        const canFetch = p.supports_fetch !== false;
+        let badge = '';
+        if (canSearch && canFetch) {
+          badge = '<span class="rounded-full border border-cyanbrand/30 bg-cyanbrand/10 px-2.5 py-0.5 text-[11px] font-medium text-cyanbrand">Search + Fetch</span>';
+        } else if (canFetch) {
+          badge = '<span class="rounded-full border border-amberbrand/30 bg-amberbrand/10 px-2.5 py-0.5 text-[11px] font-medium text-amberbrand">Fetch Only</span>';
+        } else {
+          badge = '<span class="rounded-full border border-amberbrand/30 bg-amberbrand/10 px-2.5 py-0.5 text-[11px] font-medium text-amberbrand">Search Only</span>';
+        }
         return `
           <div class="flex items-center justify-between rounded-xl border border-white/[0.07] bg-navy/70 px-4 py-3">
             <span class="font-mono-code text-sm font-medium text-slate-100">${escapeHTML(p.name)}</span>
@@ -690,7 +709,9 @@
       attachImageFallbacks(els.searchResultsGrid);
       els.searchResultsGrid.querySelectorAll('[data-open-item="true"]').forEach((card) => {
         card.addEventListener('click', () => {
-          navigateToItem(card.dataset.id, card.dataset.provider, card.dataset.type);
+          const providerInfo = state.providers.find((p) => p.name === card.dataset.provider);
+          const fetchProvider = providerInfo && providerInfo.supports_fetch === false ? '' : card.dataset.provider;
+          navigateToItem(card.dataset.id, fetchProvider, card.dataset.type);
         });
       });
     } catch (err) {

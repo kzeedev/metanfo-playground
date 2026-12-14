@@ -15,6 +15,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/kzeedev/metanfo"
+	"github.com/kzeedev/metanfo/provider/imdb"
+	"github.com/kzeedev/metanfo/provider/telewebion"
 
 	"github.com/kzeedev/metanfo-playground/internal/service"
 	"github.com/kzeedev/metanfo-playground/internal/web"
@@ -204,5 +206,52 @@ func TestEmbeddedStaticAssetsServed(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("GET %s status = %d, want 200", p, resp.StatusCode)
 		}
+	}
+}
+
+func TestIMDbFetchDisabledAndProviderCapabilities(t *testing.T) {
+	svc := service.NewMediaServiceWithProviders([]metanfo.Provider{
+		imdb.New(),
+		telewebion.New(),
+	}, time.Hour)
+	app := fiber.New()
+	api := NewAPI(svc)
+	noopLimiter := func(c fiber.Ctx) error { return c.Next() }
+	api.RegisterRoutes(app, noopLimiter)
+
+	provReq := httptest.NewRequest(http.MethodGet, "/api/providers", nil)
+	provResp, err := app.Test(provReq)
+	if err != nil {
+		t.Fatalf("GET /api/providers failed: %v", err)
+	}
+	defer provResp.Body.Close()
+
+	var provPayload struct {
+		Providers []service.ProviderInfo `json:"providers"`
+	}
+	if err := json.NewDecoder(provResp.Body).Decode(&provPayload); err != nil {
+		t.Fatalf("decode /api/providers: %v", err)
+	}
+
+	byName := make(map[string]service.ProviderInfo, len(provPayload.Providers))
+	for _, p := range provPayload.Providers {
+		byName[p.Name] = p
+	}
+	if !byName["imdb"].SupportsSearch || byName["imdb"].SupportsFetch {
+		t.Errorf("imdb capabilities = %+v, want supports_search=true supports_fetch=false", byName["imdb"])
+	}
+	if byName["telewebion"].SupportsSearch || !byName["telewebion"].SupportsFetch {
+		t.Errorf("telewebion capabilities = %+v, want supports_search=false supports_fetch=true", byName["telewebion"])
+	}
+
+	fetchReq := httptest.NewRequest(http.MethodGet, "/api/fetch?id=tt0133093&provider=imdb", nil)
+	fetchResp, err := app.Test(fetchReq)
+	if err != nil {
+		t.Fatalf("GET /api/fetch imdb failed: %v", err)
+	}
+	fetchResp.Body.Close()
+
+	if fetchResp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("GET /api/fetch imdb status = %d, want 400", fetchResp.StatusCode)
 	}
 }
