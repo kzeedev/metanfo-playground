@@ -141,10 +141,22 @@
       const header = document.createElement('div');
       header.className = 'mb-4 flex items-center justify-between';
 
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'flex items-center gap-2.5';
+
       const title = document.createElement('h2');
       title.className = 'text-lg font-bold tracking-tight text-slate-50 sm:text-xl';
       title.textContent = cat.title;
-      header.appendChild(title);
+      titleWrap.appendChild(title);
+
+      if (cat.id === 'trending') {
+        const badge = document.createElement('span');
+        badge.className = 'rounded-full border border-amberbrand/40 bg-amberbrand/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amberbrand';
+        badge.textContent = 'Popular';
+        titleWrap.appendChild(badge);
+      }
+
+      header.appendChild(titleWrap);
 
       const controls = document.createElement('div');
       controls.className = 'hidden items-center gap-1.5 sm:flex';
@@ -201,7 +213,8 @@
         return;
       }
 
-      heroItems = categories[0].items.slice(0, 5);
+      const heroSource = categories.find((c) => c.id !== 'trending') || categories[0];
+      heroItems = heroSource.items.slice(0, 5);
       els.heroContent.classList.remove('hidden');
       renderHero(0);
 

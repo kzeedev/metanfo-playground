@@ -35,6 +35,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("init media service: %v", err)
 	}
+	defer mediaSvc.Close()
 
 	app := fiber.New(fiber.Config{
 		AppName:      "metanfo-playground",

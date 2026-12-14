@@ -282,3 +282,136 @@ func TestIMDbFetchDisabledAndProviderCapabilities(t *testing.T) {
 		t.Fatalf("GET /api/fetch imdb status = %d, want 400", fetchResp.StatusCode)
 	}
 }
+
+func TestTrendingNowZeroUpstreamAndHitTracking(t *testing.T) {
+	provider := &stubProvider{
+		name: "anilist",
+		items: map[string]*metanfo.Media{
+			"https://anilist.co/anime/16498": {
+				IDs:   map[string]string{"anilist": "16498"},
+				Type:  metanfo.MediaTypeTVShow,
+				Title: "Attack on Titan",
+				Year:  2013,
+				Artworks: metanfo.Artworks{
+					Poster: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/aot.jpg",
+					Fanart: "https://s4.anilist.co/file/anilistcdn/media/anime/banner/aot.jpg",
+				},
+			},
+			"https://anilist.co/anime/21519": {
+				IDs:   map[string]string{"anilist": "21519"},
+				Type:  metanfo.MediaTypeMovie,
+				Title: "Your Name.",
+				Year:  2016,
+				Artworks: metanfo.Artworks{
+					Poster: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/yn.jpg",
+				},
+			},
+		},
+	}
+
+	app := newTestApp(provider)
+
+	// Fresh server: /api/trending is empty and /api/featured has no "trending" category.
+	emptyTrendResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/trending", nil))
+	if err != nil {
+		t.Fatalf("GET /api/trending failed: %v", err)
+	}
+	var emptyTrend struct {
+		Items []featuredItemResponse `json:"items"`
+	}
+	if err := json.NewDecoder(emptyTrendResp.Body).Decode(&emptyTrend); err != nil {
+		t.Fatalf("decode empty /api/trending: %v", err)
+	}
+	emptyTrendResp.Body.Close()
+	if len(emptyTrend.Items) != 0 {
+		t.Fatalf("expected 0 trending items initially, got %d", len(emptyTrend.Items))
+	}
+
+	// /api/nfo must NOT increment trending score.
+	nfoResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/nfo?id=https%3A%2F%2Fanilist.co%2Fanime%2F21519", nil))
+	if err != nil {
+		t.Fatalf("GET /api/nfo failed: %v", err)
+	}
+	nfoResp.Body.Close()
+
+	afterNfoTrendResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/trending", nil))
+	if err != nil {
+		t.Fatalf("GET /api/trending after nfo failed: %v", err)
+	}
+	var afterNfoTrend struct {
+		Items []featuredItemResponse `json:"items"`
+	}
+	_ = json.NewDecoder(afterNfoTrendResp.Body).Decode(&afterNfoTrend)
+	afterNfoTrendResp.Body.Close()
+	if len(afterNfoTrend.Items) != 0 {
+		t.Fatalf("expected /api/nfo not to increment trending, got %d items", len(afterNfoTrend.Items))
+	}
+
+	// Call /api/fetch twice on Attack on Titan and once on Your Name.
+	for _, target := range []string{
+		"/api/fetch?id=https%3A%2F%2Fanilist.co%2Fanime%2F16498",
+		"/api/fetch?id=https%3A%2F%2Fanilist.co%2Fanime%2F16498",
+		"/api/fetch?id=https%3A%2F%2Fanilist.co%2Fanime%2F21519",
+	} {
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, target, nil))
+		if err != nil {
+			t.Fatalf("GET %s failed: %v", target, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s status = %d, want 200", target, resp.StatusCode)
+		}
+	}
+
+	// Upstream should have been called only twice total (once per unique title).
+	if got := provider.fetchCount.Load(); got != 2 {
+		t.Fatalf("upstream fetchCount = %d, want 2", got)
+	}
+
+	// /api/trending returns Attack on Titan first (2 hits) then Your Name. (1 hit), with zero upstream calls.
+	trendResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/trending", nil))
+	if err != nil {
+		t.Fatalf("GET /api/trending failed: %v", err)
+	}
+	var trendPayload struct {
+		Items []featuredItemResponse `json:"items"`
+	}
+	if err := json.NewDecoder(trendResp.Body).Decode(&trendPayload); err != nil {
+		t.Fatalf("decode /api/trending: %v", err)
+	}
+	trendResp.Body.Close()
+
+	if len(trendPayload.Items) != 2 {
+		t.Fatalf("trending count = %d, want 2", len(trendPayload.Items))
+	}
+	if trendPayload.Items[0].Media.Title != "Attack on Titan" || trendPayload.Items[1].Media.Title != "Your Name." {
+		t.Fatalf("trending order = [%q, %q], want [Attack on Titan, Your Name.]",
+			trendPayload.Items[0].Media.Title, trendPayload.Items[1].Media.Title)
+	}
+	if !strings.HasPrefix(trendPayload.Items[0].Media.Artworks.Poster, "/api/image?url=") {
+		t.Errorf("trending poster not proxied: %q", trendPayload.Items[0].Media.Artworks.Poster)
+	}
+
+	// /api/featured prepends "trending" ("Trending Now") at index 0.
+	featResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/featured", nil))
+	if err != nil {
+		t.Fatalf("GET /api/featured failed: %v", err)
+	}
+	var featPayload struct {
+		Categories []featuredCategoryResponse `json:"categories"`
+	}
+	if err := json.NewDecoder(featResp.Body).Decode(&featPayload); err != nil {
+		t.Fatalf("decode /api/featured: %v", err)
+	}
+	featResp.Body.Close()
+
+	if len(featPayload.Categories) == 0 || featPayload.Categories[0].ID != "trending" || featPayload.Categories[0].Title != "Trending Now" {
+		t.Fatalf("expected first featured category to be trending/Trending Now, got %+v", featPayload.Categories)
+	}
+	if len(featPayload.Categories[0].Items) != 2 || featPayload.Categories[0].Items[0].Media.Title != "Attack on Titan" {
+		t.Fatalf("unexpected trending items in /api/featured: %+v", featPayload.Categories[0].Items)
+	}
+	if got := provider.fetchCount.Load(); got != 2 {
+		t.Fatalf("upstream fetchCount after trending/featured = %d, want 2 (zero upstream calls)", got)
+	}
+}

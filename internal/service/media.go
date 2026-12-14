@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 	"github.com/kzeedev/metanfo/provider/telewebion"
 	"github.com/kzeedev/metanfo/provider/tmdb"
 
+	"github.com/kzeedev/metanfo-playground/internal/cache"
 	"github.com/kzeedev/metanfo-playground/internal/config"
 )
 
@@ -31,23 +33,24 @@ type ProviderInfo struct {
 }
 
 type FetchResult struct {
-	Media      *metanfo.Media
-	NFOXML     string
-	CLICommand string
-	Provider   string
+	ID         string         `json:"id"`
+	Media      *metanfo.Media `json:"media"`
+	NFOXML     string         `json:"nfo_xml"`
+	CLICommand string         `json:"cli_command"`
+	Provider   string         `json:"provider"`
 }
 
 type FeaturedItem struct {
 	ID         string         `json:"id"`
 	Provider   string         `json:"provider"`
 	CLICommand string         `json:"cli_command"`
-	Media      *metanfo.Media `json:"-"`
+	Media      *metanfo.Media `json:"media"`
 }
 
 type FeaturedCategory struct {
-	ID    string
-	Title string
-	Items []FeaturedItem
+	ID    string         `json:"id"`
+	Title string         `json:"title"`
+	Items []FeaturedItem `json:"items"`
 }
 
 type featuredSeed struct {
@@ -106,53 +109,10 @@ var defaultFeaturedSeeds = []featuredCategorySeed{
 	},
 }
 
-type cacheEntry[T any] struct {
-	value     T
-	expiresAt time.Time
-}
-
-type ttlCache[T any] struct {
-	mu      sync.RWMutex
-	ttl     time.Duration
-	entries map[string]cacheEntry[T]
-}
-
-func newTTLCache[T any](ttl time.Duration) *ttlCache[T] {
-	return &ttlCache[T]{
-		ttl:     ttl,
-		entries: make(map[string]cacheEntry[T]),
-	}
-}
-
-func (c *ttlCache[T]) Get(key string) (T, bool) {
-	c.mu.RLock()
-	entry, ok := c.entries[key]
-	c.mu.RUnlock()
-
-	if !ok {
-		var zero T
-		return zero, false
-	}
-	if time.Now().After(entry.expiresAt) {
-		c.mu.Lock()
-		if current, exists := c.entries[key]; exists && time.Now().After(current.expiresAt) {
-			delete(c.entries, key)
-		}
-		c.mu.Unlock()
-		var zero T
-		return zero, false
-	}
-	return entry.value, true
-}
-
-func (c *ttlCache[T]) Set(key string, value T) {
-	c.mu.Lock()
-	c.entries[key] = cacheEntry[T]{
-		value:     value,
-		expiresAt: time.Now().Add(c.ttl),
-	}
-	c.mu.Unlock()
-}
+const (
+	fetchKeyPrefix   = "metanfo:fetch:"
+	featuredCacheKey = "metanfo:featured"
+)
 
 type MediaService struct {
 	client        *metanfo.Client
@@ -160,8 +120,8 @@ type MediaService struct {
 	providerInfos []ProviderInfo
 	directHTTP    *http.Client
 	intlHTTP      *http.Client
-	fetchCache    *ttlCache[*FetchResult]
-	featuredCache *ttlCache[[]FeaturedCategory]
+	store         cache.Store
+	cacheTTL      time.Duration
 }
 
 func NewMediaService(cfg config.Config) (*MediaService, error) {
@@ -189,15 +149,24 @@ func NewMediaService(cfg config.Config) (*MediaService, error) {
 		tamashakhoneh.New(tamashakhoneh.WithHTTPClient(directClient)),
 	)
 
-	return newMediaService(providers, directClient, intlClient, cfg.CacheTTL), nil
+	store := cache.New(context.Background(), cfg.RedisURL)
+	return newMediaService(providers, directClient, intlClient, store, cfg.CacheTTL), nil
 }
 
 func NewMediaServiceWithProviders(providers []metanfo.Provider, cacheTTL time.Duration) *MediaService {
 	directClient := newHTTPClient(nil)
-	return newMediaService(providers, directClient, directClient, cacheTTL)
+	return newMediaService(providers, directClient, directClient, cache.NewMemoryStore(), cacheTTL)
 }
 
-func newMediaService(providers []metanfo.Provider, directClient, intlClient *http.Client, cacheTTL time.Duration) *MediaService {
+func NewMediaServiceWithStore(providers []metanfo.Provider, store cache.Store, cacheTTL time.Duration) *MediaService {
+	directClient := newHTTPClient(nil)
+	if store == nil {
+		store = cache.NewMemoryStore()
+	}
+	return newMediaService(providers, directClient, directClient, store, cacheTTL)
+}
+
+func newMediaService(providers []metanfo.Provider, directClient, intlClient *http.Client, store cache.Store, cacheTTL time.Duration) *MediaService {
 	client := metanfo.New(
 		metanfo.WithHTTPClient(directClient),
 		metanfo.WithProvider(providers...),
@@ -218,9 +187,16 @@ func newMediaService(providers []metanfo.Provider, directClient, intlClient *htt
 		providerInfos: infos,
 		directHTTP:    directClient,
 		intlHTTP:      intlClient,
-		fetchCache:    newTTLCache[*FetchResult](cacheTTL),
-		featuredCache: newTTLCache[[]FeaturedCategory](cacheTTL),
+		store:         store,
+		cacheTTL:      cacheTTL,
 	}
+}
+
+func (s *MediaService) Close() error {
+	if s.store != nil {
+		return s.store.Close()
+	}
+	return nil
 }
 
 func newHTTPClient(proxyURL *url.URL) *http.Client {
@@ -263,11 +239,43 @@ func normalizeMediaType(mt metanfo.MediaType) metanfo.MediaType {
 }
 
 func fetchCacheKey(providerName, id string, mediaType metanfo.MediaType) string {
-	return fmt.Sprintf("%s|%s|%s",
+	return fmt.Sprintf("%s%s|%s|%s",
+		fetchKeyPrefix,
 		strings.ToLower(strings.TrimSpace(providerName)),
 		strings.TrimSpace(id),
 		normalizeMediaType(mediaType),
 	)
+}
+
+func canonicalFetchKey(res *FetchResult) string {
+	var mt metanfo.MediaType
+	if res.Media != nil {
+		mt = res.Media.Type
+	}
+	return fetchCacheKey(res.Provider, res.ID, mt)
+}
+
+func (s *MediaService) getCachedFetch(ctx context.Context, key string) (*FetchResult, bool) {
+	raw, ok, err := s.store.Get(ctx, key)
+	if err != nil || !ok {
+		return nil, false
+	}
+	var res FetchResult
+	if err := json.Unmarshal(raw, &res); err != nil || res.Media == nil {
+		return nil, false
+	}
+	return &res, true
+}
+
+func (s *MediaService) FetchAndTrack(ctx context.Context, id, providerName string, mediaType metanfo.MediaType) (*FetchResult, error) {
+	res, err := s.Fetch(ctx, id, providerName, mediaType)
+	if err != nil {
+		return nil, err
+	}
+	if res != nil && res.Media != nil {
+		_ = s.store.IncrementScore(ctx, canonicalFetchKey(res))
+	}
+	return res, nil
 }
 
 func (s *MediaService) Fetch(ctx context.Context, id, providerName string, mediaType metanfo.MediaType) (*FetchResult, error) {
@@ -276,7 +284,7 @@ func (s *MediaService) Fetch(ctx context.Context, id, providerName string, media
 	mediaType = normalizeMediaType(mediaType)
 
 	cacheKey := fetchCacheKey(providerName, id, mediaType)
-	if cached, ok := s.fetchCache.Get(cacheKey); ok {
+	if cached, ok := s.getCachedFetch(ctx, cacheKey); ok {
 		return cached, nil
 	}
 
@@ -300,36 +308,72 @@ func (s *MediaService) Fetch(ctx context.Context, id, providerName string, media
 
 	resolvedProvider := s.resolveProviderName(providerName, id, media)
 	result := &FetchResult{
+		ID:         id,
 		Media:      media,
 		NFOXML:     string(nfoBytes),
 		CLICommand: CLICommand(id, providerName, mediaType),
 		Provider:   resolvedProvider,
 	}
 
-	s.fetchCache.Set(cacheKey, result)
-	if providerName == "" {
-		if mediaType != metanfo.MediaTypeAny {
-			s.fetchCache.Set(fetchCacheKey("", id, metanfo.MediaTypeAny), result)
-		} else if media != nil && media.Type != metanfo.MediaTypeAny {
-			s.fetchCache.Set(fetchCacheKey("", id, media.Type), result)
+	if encoded, err := json.Marshal(result); err == nil {
+		keys := map[string]struct{}{
+			cacheKey:                 {},
+			canonicalFetchKey(result): {},
 		}
-		if resolvedProvider != "" {
-			s.fetchCache.Set(fetchCacheKey(resolvedProvider, id, mediaType), result)
-			if media != nil && media.Type != metanfo.MediaTypeAny {
-				s.fetchCache.Set(fetchCacheKey(resolvedProvider, id, media.Type), result)
+		if providerName == "" {
+			if mediaType != metanfo.MediaTypeAny {
+				keys[fetchCacheKey("", id, metanfo.MediaTypeAny)] = struct{}{}
+			} else if media != nil && media.Type != metanfo.MediaTypeAny {
+				keys[fetchCacheKey("", id, media.Type)] = struct{}{}
 			}
+			if resolvedProvider != "" {
+				keys[fetchCacheKey(resolvedProvider, id, mediaType)] = struct{}{}
+				if media != nil && media.Type != metanfo.MediaTypeAny {
+					keys[fetchCacheKey(resolvedProvider, id, media.Type)] = struct{}{}
+				}
+			}
+		} else if media != nil && media.Type != metanfo.MediaTypeAny && mediaType == metanfo.MediaTypeAny {
+			keys[fetchCacheKey(providerName, id, media.Type)] = struct{}{}
 		}
-	} else if media != nil && media.Type != metanfo.MediaTypeAny && mediaType == metanfo.MediaTypeAny {
-		s.fetchCache.Set(fetchCacheKey(providerName, id, media.Type), result)
+		for k := range keys {
+			_ = s.store.Set(ctx, k, encoded, s.cacheTTL)
+		}
 	}
 
 	return result, nil
 }
 
+func (s *MediaService) GetTrending(ctx context.Context, limit int) []FeaturedItem {
+	if limit <= 0 {
+		limit = 10
+	}
+	keys, err := s.store.TopKeys(ctx, limit)
+	if err != nil || len(keys) == 0 {
+		return nil
+	}
+
+	items := make([]FeaturedItem, 0, len(keys))
+	for _, key := range keys {
+		res, ok := s.getCachedFetch(ctx, key)
+		if !ok || res.Media == nil {
+			continue
+		}
+		items = append(items, FeaturedItem{
+			ID:         res.ID,
+			Provider:   res.Provider,
+			CLICommand: res.CLICommand,
+			Media:      res.Media,
+		})
+	}
+	return items
+}
+
 func (s *MediaService) Featured(ctx context.Context) []FeaturedCategory {
-	const cacheKey = "featured"
-	if cached, ok := s.featuredCache.Get(cacheKey); ok {
-		return cached
+	if raw, ok, err := s.store.Get(ctx, featuredCacheKey); err == nil && ok {
+		var cached []FeaturedCategory
+		if err := json.Unmarshal(raw, &cached); err == nil {
+			return cached
+		}
 	}
 
 	categories := make([]FeaturedCategory, len(defaultFeaturedSeeds))
@@ -393,7 +437,9 @@ func (s *MediaService) Featured(ctx context.Context) []FeaturedCategory {
 		}
 	}
 	if nonEmpty {
-		s.featuredCache.Set(cacheKey, categories)
+		if encoded, err := json.Marshal(categories); err == nil {
+			_ = s.store.Set(ctx, featuredCacheKey, encoded, s.cacheTTL)
+		}
 	}
 	return categories
 }

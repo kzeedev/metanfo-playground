@@ -6,10 +6,12 @@ require (
 	github.com/gofiber/fiber/v3 v3.7.0
 	github.com/joho/godotenv v1.5.1
 	github.com/kzeedev/metanfo v0.2.1
+	github.com/redis/go-redis/v9 v9.24.1
 )
 
 require (
 	github.com/StalkR/imdb v1.0.17 // indirect
+	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cyruzin/golang-tmdb v1.9.4 // indirect
 	github.com/goccy/go-json v0.10.5 // indirect
 	github.com/gofiber/schema v1.9.3 // indirect
@@ -23,8 +25,9 @@ require (
 	github.com/tinylib/msgp v1.6.5 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.78.0 // indirect
+	go.uber.org/atomic v1.12.0 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/net v0.62.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 )

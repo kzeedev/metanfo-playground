@@ -13,6 +13,7 @@ type Config struct {
 	TMDBAPIKey string
 	CacheTTL   time.Duration
 	HTTPProxy  *url.URL
+	RedisURL   string
 }
 
 func Load() (Config, error) {
@@ -20,6 +21,7 @@ func Load() (Config, error) {
 		Port:       strings.TrimSpace(os.Getenv("PORT")),
 		TMDBAPIKey: strings.TrimSpace(os.Getenv("TMDB_API_KEY")),
 		CacheTTL:   time.Hour,
+		RedisURL:   strings.TrimSpace(os.Getenv("REDIS_URL")),
 	}
 
 	if cfg.Port == "" {

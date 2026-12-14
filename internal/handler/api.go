@@ -77,6 +77,7 @@ func (a *API) RegisterRoutes(app *fiber.App, rateLimiter fiber.Handler) {
 	api := app.Group("/api")
 	api.Get("/providers", a.Providers)
 	api.Get("/featured", a.Featured)
+	api.Get("/trending", a.Trending)
 	api.Get("/search", rateLimiter, a.Search)
 	api.Get("/fetch", rateLimiter, a.Fetch)
 	api.Get("/nfo", a.NFO)
@@ -148,23 +149,44 @@ func (a *API) Providers(c fiber.Ctx) error {
 	})
 }
 
+func toFeaturedItemsResponse(items []service.FeaturedItem) []featuredItemResponse {
+	out := make([]featuredItemResponse, 0, len(items))
+	for _, item := range items {
+		out = append(out, featuredItemResponse{
+			ID:         item.ID,
+			Provider:   item.Provider,
+			CLICommand: item.CLICommand,
+			Media:      toMediaResponse(item.Media),
+		})
+	}
+	return out
+}
+
+func (a *API) Trending(c fiber.Ctx) error {
+	trending := a.svc.GetTrending(c.Context(), 10)
+	return c.JSON(fiber.Map{
+		"items": toFeaturedItemsResponse(trending),
+	})
+}
+
 func (a *API) Featured(c fiber.Ctx) error {
 	cats := a.svc.Featured(c.Context())
-	resp := make([]featuredCategoryResponse, 0, len(cats))
+	trending := a.svc.GetTrending(c.Context(), 10)
+
+	resp := make([]featuredCategoryResponse, 0, len(cats)+1)
+	if len(trending) > 0 {
+		resp = append(resp, featuredCategoryResponse{
+			ID:    "trending",
+			Title: "Trending Now",
+			Items: toFeaturedItemsResponse(trending),
+		})
+	}
+
 	for _, cat := range cats {
-		items := make([]featuredItemResponse, 0, len(cat.Items))
-		for _, item := range cat.Items {
-			items = append(items, featuredItemResponse{
-				ID:         item.ID,
-				Provider:   item.Provider,
-				CLICommand: item.CLICommand,
-				Media:      toMediaResponse(item.Media),
-			})
-		}
 		resp = append(resp, featuredCategoryResponse{
 			ID:    cat.ID,
 			Title: cat.Title,
-			Items: items,
+			Items: toFeaturedItemsResponse(cat.Items),
 		})
 	}
 	return c.JSON(fiber.Map{
@@ -219,7 +241,7 @@ func (a *API) Fetch(c fiber.Ctx) error {
 	}
 
 	providerName := strings.TrimSpace(c.Query("provider"))
-	res, err := a.svc.Fetch(c.Context(), id, providerName, mediaType)
+	res, err := a.svc.FetchAndTrack(c.Context(), id, providerName, mediaType)
 	if err != nil {
 		return handleServiceError(c, err)
 	}
