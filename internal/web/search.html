@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search — metanfo playground</title>
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: '#0B111A',
+            surface: '#131C2B',
+            codebg: '#090E17',
+            cyanbrand: '#06B6D4',
+            cyanhover: '#0891B2',
+            amberbrand: '#F59E0B',
+          },
+          fontFamily: {
+            sans: ['Inter', 'Vazirmatn', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/search.js"></script>
+</head>
+<body class="bg-navy text-slate-50 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Sticky Glassmorphic Navigation Bar -->
+  <header class="glass-nav sticky top-0 z-40">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <a href="/" class="group flex items-center gap-2.5 focus:outline-none">
+        <img
+          src="/assets/logo.png"
+          alt="metanfo logo"
+          width="36"
+          height="36"
+          class="h-9 w-9 rounded-lg bg-white/95 object-contain p-0.5 shadow-sm ring-1 ring-white/15 transition group-hover:scale-105"
+          onerror="this.style.display='none'"
+        >
+        <span class="text-xl font-extrabold tracking-tight">
+          <span class="text-cyanbrand">meta</span><span class="text-amberbrand">nfo</span>
+        </span>
+        <span class="rounded-full border border-amberbrand/35 bg-amberbrand/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amberbrand">
+          Playground
+        </span>
+      </a>
+
+      <nav aria-label="Primary" class="hidden items-center gap-1 sm:flex">
+        <a
+          href="/"
+          class="rounded-full px-4 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+        >
+          Explore
+        </a>
+        <button
+          type="button"
+          id="nav-providers"
+          class="rounded-full px-4 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+        >
+          Providers
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="nav-providers-mobile"
+          class="rounded-full border border-white/10 bg-surface/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyanbrand/50 sm:hidden"
+        >
+          Providers
+        </button>
+        <a
+          href="https://github.com/kzeedev/metanfo"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="glass-icon-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white"
+          title="metanfo on GitHub"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+          </svg>
+          <span class="hidden md:inline">GitHub</span>
+        </a>
+        <a
+          href="https://pkg.go.dev/github.com/kzeedev/metanfo"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="glass-icon-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white"
+          title="metanfo Go package documentation"
+        >
+          <svg class="h-4 w-4 text-cyanbrand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+          </svg>
+          <span class="hidden md:inline">pkg.go.dev</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Smart Omnibar -->
+  <section aria-label="Search and direct fetch" class="border-b border-white/[0.06] bg-navy/90">
+    <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+      <form id="omnibar-form" class="flex flex-col gap-3 lg:flex-row lg:items-end">
+        <div class="flex-1">
+          <div class="mb-1 flex items-center justify-between">
+            <label for="omnibar-input" class="text-xs font-medium text-slate-400">
+              Search Title or Paste URL / ID
+            </label>
+            <span id="omnibar-mode-badge" class="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-slate-400">
+              Search mode
+            </span>
+          </div>
+          <div class="relative">
+            <svg class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input
+              id="omnibar-input"
+              name="q"
+              type="text"
+              autocomplete="off"
+              dir="auto"
+              placeholder="e.g. Inception, tt0133093, https://anilist.co/anime/16498..."
+              class="h-11 w-full rounded-full border border-white/10 bg-surface pl-11 pr-4 text-sm text-slate-100 placeholder-slate-500 transition focus:border-cyanbrand focus:outline-none focus:ring-2 focus:ring-cyanbrand/30"
+            >
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 sm:flex sm:items-end">
+          <div class="sm:w-44">
+            <label for="omnibar-provider" class="mb-1 block text-xs font-medium text-slate-400">Provider</label>
+            <select
+              id="omnibar-provider"
+              name="provider"
+              class="h-11 w-full cursor-pointer rounded-full border border-white/10 bg-surface px-4 text-sm text-slate-100 transition focus:border-cyanbrand focus:outline-none focus:ring-2 focus:ring-cyanbrand/30"
+            >
+              <option value="">Auto</option>
+            </select>
+          </div>
+
+          <div class="sm:w-36">
+            <label for="omnibar-type" class="mb-1 block text-xs font-medium text-slate-400">Type</label>
+            <select
+              id="omnibar-type"
+              name="type"
+              class="h-11 w-full cursor-pointer rounded-full border border-white/10 bg-surface px-4 text-sm text-slate-100 transition focus:border-cyanbrand focus:outline-none focus:ring-2 focus:ring-cyanbrand/30"
+            >
+              <option value="">All</option>
+              <option value="movie">Movie</option>
+              <option value="tvshow">TV Show</option>
+            </select>
+          </div>
+
+          <button
+            id="omnibar-submit"
+            type="submit"
+            class="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-cyanbrand px-7 text-sm font-semibold text-navy shadow-lg shadow-cyanbrand/20 transition hover:bg-cyanhover active:scale-[0.98] sm:col-span-1"
+          >
+            <span id="omnibar-submit-label">Search</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Search Results Main Content -->
+  <main class="mx-auto min-h-[calc(100vh-11rem)] max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 id="search-heading" class="text-2xl font-bold text-slate-50">Search Results</h1>
+        <p id="search-subheading" class="mt-1 text-sm text-slate-400"></p>
+      </div>
+      <a
+        href="/"
+        class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-surface px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-cyanbrand/50 hover:text-white"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6"/>
+        </svg>
+        Back to Explore
+      </a>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <div id="search-skeleton" aria-hidden="true" class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+      <div class="skeleton aspect-[2/3] rounded-xl"></div>
+    </div>
+
+    <!-- Results Grid -->
+    <div id="search-results-grid" class="hidden grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"></div>
+
+    <!-- Empty State -->
+    <div id="search-empty" class="hidden rounded-2xl border border-white/10 bg-surface p-12 text-center">
+      <p class="text-lg font-semibold text-slate-200">No matches found</p>
+      <p class="mt-2 text-sm text-slate-400">Try a different title, switch the provider to Auto, or paste a direct URL/ID.</p>
+    </div>
+
+    <!-- Error State -->
+    <div id="search-error" class="hidden rounded-2xl border border-rose-500/30 bg-surface p-10 text-center">
+      <p class="text-base font-semibold text-rose-200">Search error</p>
+      <p id="search-error-msg" class="mt-1 text-sm text-slate-400"></p>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-white/[0.06] py-8 text-center text-xs text-slate-500">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 lg:px-8">
+      <p>
+        Powered by <a href="https://github.com/kzeedev/metanfo" target="_blank" rel="noopener noreferrer" class="text-cyanbrand hover:underline">github.com/kzeedev/metanfo</a>
+      </p>
+      <p>Kodi &amp; Jellyfin NFO metadata playground</p>
+    </div>
+  </footer>
+
+  <!-- Providers Modal Dialog -->
+  <dialog id="providers-dialog" closedby="any" aria-labelledby="providers-dialog-title" class="providers-dialog">
+    <div class="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">
+      <div>
+        <h2 id="providers-dialog-title" class="text-lg font-bold text-slate-50">Active Providers</h2>
+        <p class="mt-0.5 text-xs text-slate-400">Registered metadata sources in this server instance</p>
+      </div>
+      <button
+        type="button"
+        id="providers-dialog-close"
+        aria-label="Close providers dialog"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/10 hover:text-white"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div id="providers-dialog-list" class="max-h-96 space-y-2 overflow-y-auto p-6"></div>
+  </dialog>
+
+  <!-- Toast Container -->
+  <div id="toast-container" aria-live="polite" class="pointer-events-none fixed bottom-5 right-5 z-50 flex max-w-sm flex-col gap-2"></div>
+</body>
+</html>

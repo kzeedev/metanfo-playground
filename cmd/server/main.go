@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"log"
 	"os/signal"
 	"syscall"
@@ -58,6 +59,11 @@ func main() {
 	api := handler.NewAPI(mediaSvc)
 	api.RegisterRoutes(app, rateLimiter)
 
+	app.Get("/", servePage("index.html"))
+	app.Get("/title", servePage("detail.html"))
+	app.Get("/detail", servePage("detail.html"))
+	app.Get("/search", servePage("search.html"))
+
 	app.Get("/*", static.New("", static.Config{
 		FS:         web.FS,
 		IndexNames: []string{"index.html"},
@@ -74,5 +80,16 @@ func main() {
 		ShutdownTimeout: 10 * time.Second,
 	}); err != nil {
 		log.Fatalf("server error: %v", err)
+	}
+}
+
+func servePage(name string) fiber.Handler {
+	data, err := fs.ReadFile(web.FS, name)
+	if err != nil {
+		log.Fatalf("read embedded page %s: %v", name, err)
+	}
+	return func(c fiber.Ctx) error {
+		c.Set(fiber.HeaderContentType, "text/html; charset=utf-8")
+		return c.Status(fiber.StatusOK).Send(data)
 	}
 }

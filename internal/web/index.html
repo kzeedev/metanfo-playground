@@ -34,18 +34,14 @@
   </script>
 
   <link rel="stylesheet" href="/styles.css">
-
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/xml.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/json.min.js"></script>
-  <script defer src="/app.js"></script>
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/home.js"></script>
 </head>
 <body class="bg-navy text-slate-50 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
   <!-- Sticky Glassmorphic Navigation Bar -->
   <header class="glass-nav sticky top-0 z-40">
     <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-      <!-- Brand -->
-      <a href="#/" id="brand-link" class="group flex items-center gap-2.5 focus:outline-none">
+      <a href="/" class="group flex items-center gap-2.5 focus:outline-none">
         <img
           src="/assets/logo.png"
           alt="metanfo logo"
@@ -62,15 +58,14 @@
         </span>
       </a>
 
-      <!-- Center Nav -->
       <nav aria-label="Primary" class="hidden items-center gap-1 sm:flex">
-        <button
-          type="button"
-          id="nav-explore"
-          class="rounded-full px-4 py-1.5 text-sm font-medium text-slate-100 transition hover:bg-white/10"
+        <a
+          href="/"
+          aria-current="page"
+          class="rounded-full bg-white/10 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-white/15"
         >
           Explore
-        </button>
+        </a>
         <button
           type="button"
           id="nav-providers"
@@ -80,7 +75,6 @@
         </button>
       </nav>
 
-      <!-- Right Links -->
       <div class="flex items-center gap-2">
         <button
           type="button"
@@ -117,7 +111,7 @@
     </div>
   </header>
 
-  <!-- Smart Omnibar (Search & Direct Fetch) -->
+  <!-- Smart Omnibar -->
   <section aria-label="Search and direct fetch" class="border-b border-white/[0.06] bg-navy/90">
     <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
       <form id="omnibar-form" class="flex flex-col gap-3 lg:flex-row lg:items-end">
@@ -185,79 +179,169 @@
       <!-- Quick-Try Chips -->
       <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
         <span class="text-slate-500">Try:</span>
-        <button
-          type="button"
-          class="quick-chip rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-cyanbrand/50 hover:text-cyanbrand"
-          data-id="https://anilist.co/anime/16498"
-          data-provider="anilist"
-          data-type="tvshow"
+        <a
+          href="/title?id=https%3A%2F%2Fanilist.co%2Fanime%2F16498&provider=anilist&type=tvshow"
+          class="rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-cyanbrand/50 hover:text-cyanbrand"
         >
           Attack on Titan (AniList)
-        </button>
-        <button
-          type="button"
-          class="quick-chip rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-cyanbrand/50 hover:text-cyanbrand"
-          data-id="tt0133093"
-          data-provider=""
-          data-type="movie"
+        </a>
+        <a
+          href="/title?id=tt0133093&type=movie"
+          class="rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-cyanbrand/50 hover:text-cyanbrand"
         >
           The Matrix (tt0133093)
-        </button>
-        <button
-          type="button"
-          class="quick-chip rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-cyanbrand/50 hover:text-cyanbrand"
-          data-id="tt0903747"
-          data-provider=""
-          data-type="tvshow"
+        </a>
+        <a
+          href="/title?id=tt0903747&type=tvshow"
+          class="rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-cyanbrand/50 hover:text-cyanbrand"
         >
           Breaking Bad (tt0903747)
-        </button>
-        <button
-          type="button"
-          class="quick-chip rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-amberbrand/50 hover:text-amberbrand"
-          data-id="https://www.filimo.com/m/w4b0a"
-          data-provider="filimo"
-          data-type="tvshow"
+        </a>
+        <a
+          href="/title?id=https%3A%2F%2Ftelewebion.ir%2Fproduct%2F0xc847d4c&provider=telewebion&type=tvshow"
+          class="rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-amberbrand/50 hover:text-amberbrand"
         >
-          Filimo Sample
-        </button>
+          Telewebion Sample
+        </a>
       </div>
     </div>
   </section>
 
-  <!-- Main SPA Content -->
-  <main id="app-main" class="min-h-[calc(100vh-11rem)] pb-20">
-    <!-- 1. Explore View -->
-    <div id="explore-view">
-      <section id="hero-container" aria-label="Featured title"></section>
-      <section id="carousels-container" aria-label="Featured categories" class="mx-auto mt-8 max-w-7xl space-y-10 px-4 sm:px-6 lg:px-8"></section>
-    </div>
-
-    <!-- 2. Search Results View -->
-    <div id="search-view" class="mx-auto hidden max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
-      <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 id="search-heading" class="text-2xl font-bold text-slate-50">Search Results</h1>
-          <p id="search-subheading" class="mt-1 text-sm text-slate-400"></p>
+  <!-- Homepage Main Content -->
+  <main class="min-h-[calc(100vh-11rem)] pb-20">
+    <!-- Hero Skeleton -->
+    <section id="hero-skeleton" aria-hidden="true" class="relative h-[440px] w-full overflow-hidden bg-surface sm:h-[520px]">
+      <div class="skeleton h-full w-full opacity-50"></div>
+      <div class="hero-gradient-bottom absolute inset-0"></div>
+      <div class="absolute inset-x-0 bottom-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="max-w-xl space-y-4">
+          <div class="skeleton h-6 w-24 rounded-full"></div>
+          <div class="skeleton h-12 w-72 rounded-lg"></div>
+          <div class="skeleton h-4 w-56 rounded"></div>
+          <div class="skeleton h-14 w-full rounded"></div>
+          <div class="flex gap-3 pt-2">
+            <div class="skeleton h-11 w-36 rounded-full"></div>
+            <div class="skeleton h-11 w-36 rounded-full"></div>
+          </div>
         </div>
-        <button
-          type="button"
-          id="search-back-btn"
-          class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-surface px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-cyanbrand/50 hover:text-white"
-        >
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m15 18-6-6 6-6"/>
-          </svg>
-          Back to Explore
-        </button>
       </div>
-      <div id="search-results-grid"></div>
-    </div>
+    </section>
 
-    <!-- 3. Detail View (Cinema View + Developer Inspector) -->
-    <div id="detail-view" class="hidden">
-      <div id="detail-content"></div>
-    </div>
+    <!-- Cinematic Hero Banner -->
+    <section id="hero-content" aria-label="Featured title" class="relative hidden min-h-[450px] w-full overflow-hidden bg-surface sm:min-h-[540px]">
+      <img
+        id="hero-backdrop"
+        alt=""
+        fetchpriority="high"
+        data-fallback="hide"
+        class="absolute inset-0 hidden h-full w-full object-cover object-center"
+      >
+      <div class="hero-gradient-left absolute inset-0"></div>
+      <div class="hero-gradient-bottom absolute inset-0"></div>
+
+      <div class="relative mx-auto flex min-h-[450px] max-w-7xl items-end justify-between px-4 pb-12 pt-20 sm:min-h-[540px] sm:px-6 lg:px-8">
+        <div class="max-w-2xl">
+          <div class="mb-3 flex flex-wrap items-center gap-2">
+            <span id="hero-provider" class="rounded-full border border-cyanbrand/35 bg-cyanbrand/15 px-3 py-0.5 text-xs font-semibold uppercase tracking-wider text-cyanbrand"></span>
+            <span id="hero-type" class="hidden rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wider text-slate-200"></span>
+          </div>
+
+          <img
+            id="hero-clearlogo"
+            alt=""
+            data-fallback="hide"
+            class="mb-4 hidden max-h-24 w-auto object-contain drop-shadow-2xl"
+          >
+          <h1 id="hero-title" dir="auto" data-logo-fallback class="text-3xl font-extrabold tracking-tight text-white drop-shadow sm:text-5xl"></h1>
+
+          <div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-300">
+            <span id="hero-rating" class="hidden items-center gap-1 rounded-md bg-amberbrand/20 px-2 py-0.5 font-semibold text-amberbrand"></span>
+            <span id="hero-year" class="hidden"></span>
+            <span id="hero-runtime" class="hidden"></span>
+          </div>
+
+          <p id="hero-plot" dir="auto" class="mt-4 hidden line-clamp-3 max-w-xl text-sm leading-relaxed text-slate-200/90 sm:text-base"></p>
+
+          <div id="hero-genres" class="mt-4 hidden flex-wrap items-center gap-2 text-xs text-slate-300"></div>
+
+          <div class="mt-6 flex flex-wrap items-center gap-3">
+            <a
+              id="hero-inspect-link"
+              href="/"
+              class="inline-flex items-center gap-2 rounded-full bg-cyanbrand px-6 py-2.5 text-sm font-semibold text-navy shadow-lg shadow-cyanbrand/25 transition hover:bg-cyanhover active:scale-[0.98]"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>
+              </svg>
+              Inspect NFO
+            </a>
+
+            <a
+              id="hero-download-link"
+              href="#"
+              download
+              class="glass-icon-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-slate-100"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+              </svg>
+              Download .nfo
+            </a>
+
+            <button
+              type="button"
+              id="hero-copy-cli-btn"
+              title="Copy CLI command"
+              aria-label="Copy CLI command"
+              class="glass-icon-btn inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-100"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="hero-switcher" class="hidden items-center gap-2 self-end pb-1"></div>
+      </div>
+    </section>
+
+    <!-- Carousels Skeleton -->
+    <section id="carousels-skeleton" aria-hidden="true" class="mx-auto mt-8 max-w-7xl space-y-10 px-4 sm:px-6 lg:px-8">
+      <div>
+        <div class="skeleton mb-4 h-7 w-40 rounded"></div>
+        <div class="flex gap-4 overflow-hidden">
+          <div class="skeleton aspect-video w-72 shrink-0 rounded-xl sm:w-80"></div>
+          <div class="skeleton aspect-video w-72 shrink-0 rounded-xl sm:w-80"></div>
+          <div class="skeleton aspect-video w-72 shrink-0 rounded-xl sm:w-80"></div>
+        </div>
+      </div>
+      <div>
+        <div class="skeleton mb-4 h-7 w-32 rounded"></div>
+        <div class="flex gap-4 overflow-hidden">
+          <div class="skeleton aspect-video w-72 shrink-0 rounded-xl sm:w-80"></div>
+          <div class="skeleton aspect-video w-72 shrink-0 rounded-xl sm:w-80"></div>
+        </div>
+      </div>
+      <div>
+        <div class="skeleton mb-4 h-7 w-36 rounded"></div>
+        <div class="flex gap-4 overflow-hidden">
+          <div class="skeleton aspect-[2/3] w-44 shrink-0 rounded-xl"></div>
+          <div class="skeleton aspect-[2/3] w-44 shrink-0 rounded-xl"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured Carousels -->
+    <section id="carousels-container" aria-label="Featured categories" class="mx-auto mt-8 hidden max-w-7xl space-y-10 px-4 sm:px-6 lg:px-8"></section>
+
+    <!-- Empty / Error State -->
+    <section id="explore-empty" class="mx-auto mt-10 hidden max-w-3xl px-4 sm:px-6">
+      <div class="rounded-2xl border border-white/10 bg-surface p-10 text-center">
+        <p class="text-base font-semibold text-slate-200">No featured titles available right now</p>
+        <p id="explore-empty-msg" class="mt-1 text-sm text-slate-400"></p>
+      </div>
+    </section>
   </main>
 
   <!-- Footer -->

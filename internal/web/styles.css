@@ -1,3 +1,9 @@
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 :root {
   --bg-primary: #0b111a;
   --bg-surface: #131c2b;
