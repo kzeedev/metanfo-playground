@@ -126,7 +126,7 @@
       card.className = 'flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-codebg';
 
       const preview = document.createElement('div');
-      preview.className = `flex items-center justify-center overflow-hidden bg-navy/80 p-3 ${art.aspect}`;
+      preview.className = `flex items-center justify-center h-full overflow-hidden bg-navy/80 p-3 ${art.aspect}`;
 
       const img = document.createElement('img');
       img.src = art.url;
