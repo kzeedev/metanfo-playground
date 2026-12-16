@@ -22,6 +22,7 @@ import (
 	"github.com/kzeedev/metanfo/provider/imdb"
 	"github.com/kzeedev/metanfo/provider/telewebion"
 
+	"github.com/kzeedev/metanfo-playground/internal/buildinfo"
 	"github.com/kzeedev/metanfo-playground/internal/service"
 )
 
@@ -155,9 +156,12 @@ type featuredCategoryResponse struct {
 }
 
 func (a *API) Health(c fiber.Ctx) error {
+	bi := buildinfo.Get()
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"status": "ok",
-		"cache":  a.svc.CacheBackend(),
+		"status":          "ok",
+		"cache":           a.svc.CacheBackend(),
+		"metanfo_version": bi.MetanfoVersion,
+		"updated_at":      bi.UpdatedAt,
 	})
 }
 

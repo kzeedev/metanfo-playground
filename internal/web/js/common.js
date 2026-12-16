@@ -444,9 +444,34 @@
     });
   }
 
+  async function loadHeaderMetadata() {
+    const versionEl = document.getElementById('header-metanfo-version');
+    const updatedEl = document.getElementById('header-updated-at');
+    if (!versionEl && !updatedEl) return;
+
+    try {
+      const resp = await fetch('/api/health', { headers: { Accept: 'application/json' } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (versionEl && data.metanfo_version) {
+        versionEl.textContent = `metanfo ${data.metanfo_version}`;
+        versionEl.classList.remove('hidden');
+        versionEl.classList.add('hidden', 'lg:inline-flex', 'items-center');
+      }
+      if (updatedEl && data.updated_at) {
+        updatedEl.textContent = `Updated ${data.updated_at}`;
+        updatedEl.classList.remove('hidden');
+        updatedEl.classList.add('hidden', 'lg:inline-flex', 'items-center');
+      }
+    } catch {
+      // Non-blocking metadata fetch
+    }
+  }
+
   function initCommon() {
     initProvidersDialog();
     initOmnibar();
+    loadHeaderMetadata();
     return loadProviders();
   }
 

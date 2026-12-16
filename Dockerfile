@@ -9,7 +9,8 @@ RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/metanfo-playground ./cmd/server
+RUN BUILD_DATE=$(date -u +"%Y-%m-%d") && \
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w -X github.com/kzeedev/metanfo-playground/internal/buildinfo.BuildDate=${BUILD_DATE}" -o /out/metanfo-playground ./cmd/server
 
 FROM alpine:3.21
 

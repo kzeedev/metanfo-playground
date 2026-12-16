@@ -434,14 +434,19 @@ func TestHealthEndpoint(t *testing.T) {
 	}
 
 	var payload struct {
-		Status string `json:"status"`
-		Cache  string `json:"cache"`
+		Status         string `json:"status"`
+		Cache          string `json:"cache"`
+		MetanfoVersion string `json:"metanfo_version"`
+		UpdatedAt      string `json:"updated_at"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
 		t.Fatalf("decode /api/health: %v", err)
 	}
 	if payload.Status != "ok" || payload.Cache != "memory" {
 		t.Fatalf("GET /api/health = %+v, want {Status:ok Cache:memory}", payload)
+	}
+	if payload.MetanfoVersion == "" || payload.UpdatedAt == "" {
+		t.Fatalf("GET /api/health missing build metadata: %+v", payload)
 	}
 	if got := provider.fetchCount.Load(); got != 0 {
 		t.Fatalf("upstream fetchCount = %d, want 0", got)

@@ -45,22 +45,28 @@
   <!-- Sticky Glassmorphic Navigation Bar -->
   <header class="glass-nav sticky top-0 z-40">
     <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-      <a href="/" class="group flex items-center gap-2.5 focus:outline-none">
-        <img
-          src="/assets/logo.png"
-          alt="metanfo logo"
-          width="36"
-          height="36"
-          class="h-9 w-9 rounded-lg bg-white/95 object-contain p-0.5 shadow-sm ring-1 ring-white/15 transition group-hover:scale-105"
-          onerror="this.style.display='none'"
-        >
-        <span class="text-xl font-extrabold tracking-tight">
-          <span class="text-cyanbrand">meta</span><span class="text-amberbrand">nfo</span>
-        </span>
-        <span class="rounded-full border border-amberbrand/35 bg-amberbrand/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amberbrand">
-          Playground
-        </span>
-      </a>
+      <div class="flex items-center gap-2.5">
+        <a href="/" class="group flex items-center gap-2.5 focus:outline-none">
+          <img
+            src="/assets/logo.png"
+            alt="metanfo logo"
+            width="36"
+            height="36"
+            class="h-9 w-9 rounded-lg bg-white/95 object-contain p-0.5 shadow-sm ring-1 ring-white/15 transition group-hover:scale-105"
+            onerror="this.style.display='none'"
+          >
+          <span class="text-xl font-extrabold tracking-tight">
+            <span class="text-cyanbrand">meta</span><span class="text-amberbrand">nfo</span>
+          </span>
+          <span class="rounded-full border border-amberbrand/35 bg-amberbrand/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amberbrand">
+            Playground
+          </span>
+        </a>
+        <span
+          id="header-metanfo-version"
+          class="hidden rounded-full border border-cyanbrand/30 bg-cyanbrand/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-cyanbrand"
+        ></span>
+      </div>
 
       <nav aria-label="Primary" class="hidden items-center gap-1 sm:flex">
         <a
@@ -79,6 +85,10 @@
       </nav>
 
       <div class="flex items-center gap-2">
+        <span
+          id="header-updated-at"
+          class="hidden rounded-full border border-white/10 bg-surface/80 px-2.5 py-1 font-mono text-[11px] text-slate-300"
+        ></span>
         <button
           type="button"
           id="nav-providers-mobile"
