@@ -58,4 +58,5 @@ This repository includes a [render.yaml](render.yaml) Blueprint that provisions 
 - `GET /api/search?q=&provider=&type=` — Search across providers
 - `GET /api/fetch?id=&provider=&type=` — Fetch metadata, NFO XML, and CLI command
 - `GET /api/nfo?id=&provider=&type=` — Download `movie.nfo` or `tvshow.nfo`
+- `GET /api/bundle?id=&provider=&type=` — Download a `.zip` bundle containing `.nfo` and local artwork/cast images
 - `GET /api/image?url=` — Domain-whitelisted artwork proxy

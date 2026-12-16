@@ -40,7 +40,7 @@ func main() {
 	app := fiber.New(fiber.Config{
 		AppName:      "metanfo-playground",
 		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 30 * time.Second,
+		WriteTimeout: 90 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	})
 

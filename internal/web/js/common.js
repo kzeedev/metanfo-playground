@@ -68,6 +68,14 @@
     return `/api/nfo?${params.toString()}`;
   }
 
+  function buildBundleUrl(id, provider, mediaType) {
+    const params = new URLSearchParams();
+    if (id) params.set('id', id);
+    if (provider) params.set('provider', provider);
+    if (mediaType) params.set('type', mediaType);
+    return `/api/bundle?${params.toString()}`;
+  }
+
   function showToast(message, variant = 'info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
@@ -451,6 +459,7 @@
     buildTitleUrl,
     buildSearchUrl,
     buildNFOUrl,
+    buildBundleUrl,
     showToast,
     copyToClipboard,
     apiGet,

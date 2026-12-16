@@ -145,7 +145,10 @@ func NewMediaService(cfg config.Config) (*MediaService, error) {
 		namava.New(namava.WithHTTPClient(directClient)),
 		filmnet.New(filmnet.WithHTTPClient(directClient)),
 		sheyda.New(sheyda.WithHTTPClient(directClient)),
-		telewebion.New(telewebion.WithHTTPClient(directClient)),
+		telewebion.New(
+			telewebion.WithHTTPClient(directClient),
+			telewebion.WithLegacyCDNURL("https://gateway.telewebion.ir"),
+		),
 		tamashakhoneh.New(tamashakhoneh.WithHTTPClient(directClient)),
 	)
 

@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"encoding/xml"
@@ -8,6 +10,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -443,4 +446,167 @@ func TestHealthEndpoint(t *testing.T) {
 	if got := provider.fetchCount.Load(); got != 0 {
 		t.Fatalf("upstream fetchCount = %d, want 0", got)
 	}
+}
+
+func TestBundleEndpointDownloadsZipWithNFOAndArtworks(t *testing.T) {
+	// Minimal 1x1 JPEG bytes so http.DetectContentType / extension detection works cleanly.
+	jpegHeader := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01}
+	imgSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/jpeg")
+		_, _ = w.Write(jpegHeader)
+	}))
+	defer imgSrv.Close()
+
+	origPoster := imgSrv.URL + "/poster.jpg"
+	origFanart := imgSrv.URL + "/fanart.jpg"
+	origActor := imgSrv.URL + "/keanu.jpg"
+
+	provider := &stubProvider{
+		name: "tmdb",
+		items: map[string]*metanfo.Media{
+			"tt0133093": {
+				IDs:   map[string]string{"imdb": "tt0133093"},
+				Type:  metanfo.MediaTypeMovie,
+				Title: "The Matrix",
+				Year:  1999,
+				Cast: []metanfo.Person{
+					{Name: "Keanu Reeves", Role: "Neo", Thumb: origActor},
+				},
+				Artworks: metanfo.Artworks{
+					Poster: origPoster,
+					Fanart: origFanart,
+				},
+			},
+		},
+	}
+
+	app := newTestApp(provider)
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/bundle?id=tt0133093", nil))
+	if err != nil {
+		t.Fatalf("GET /api/bundle failed: %v", err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/bundle status = %d, want 200 (body=%s)", resp.StatusCode, string(body))
+	}
+	if got := resp.Header.Get("Content-Type"); got != "application/zip" {
+		t.Errorf("Content-Type = %q, want application/zip", got)
+	}
+	if got := resp.Header.Get("Content-Disposition"); got != `attachment; filename="The Matrix (tt0133093).zip"` {
+		t.Errorf("Content-Disposition = %q, want attachment; filename=\"The Matrix (tt0133093).zip\"", got)
+	}
+
+	zr, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+	if err != nil {
+		t.Fatalf("open response zip: %v", err)
+	}
+
+	files := make(map[string]string, len(zr.File))
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatalf("open zip entry %s: %v", f.Name, err)
+		}
+		data, err := io.ReadAll(rc)
+		rc.Close()
+		if err != nil {
+			t.Fatalf("read zip entry %s: %v", f.Name, err)
+		}
+		files[f.Name] = string(data)
+	}
+
+	nfoContent, ok := files["movie.nfo"]
+	if !ok {
+		t.Fatalf("zip missing movie.nfo; got files: %v", files)
+	}
+	if _, ok := files["poster.jpg"]; !ok {
+		t.Errorf("zip missing poster.jpg")
+	}
+	if _, ok := files["fanart.jpg"]; !ok {
+		t.Errorf("zip missing fanart.jpg")
+	}
+	hasActor := false
+	for name := range files {
+		if strings.HasPrefix(name, ".actors/") {
+			hasActor = true
+			break
+		}
+	}
+	if !hasActor {
+		t.Errorf("zip missing .actors/* entry")
+	}
+	if strings.Contains(nfoContent, imgSrv.URL) {
+		t.Errorf("bundled movie.nfo should reference local paths, not %s", imgSrv.URL)
+	}
+	if !strings.Contains(nfoContent, "poster.jpg") || !strings.Contains(nfoContent, "fanart.jpg") {
+		t.Errorf("bundled movie.nfo missing local artwork paths:\n%s", nfoContent)
+	}
+
+	// Verify /api/nfo still serves the unmutated original upstream URLs from cache.
+	nfoResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/nfo?id=tt0133093", nil))
+	if err != nil {
+		t.Fatalf("GET /api/nfo failed: %v", err)
+	}
+	nfoBody, _ := io.ReadAll(nfoResp.Body)
+	nfoResp.Body.Close()
+	if !strings.Contains(string(nfoBody), origPoster) {
+		t.Errorf("cached /api/nfo mutated after /api/bundle; missing %q", origPoster)
+	}
+}
+
+func TestBundleContentDispositionNonEnglishWithID(t *testing.T) {
+	m := &metanfo.Media{
+		IDs:   map[string]string{"filimo": "NmKDT"},
+		Type:  metanfo.MediaTypeMovie,
+		Title: "جدایی نادر از سیمین",
+	}
+	got := buildBundleContentDisposition(m, "filimo", "https://www.filimo.com/m/NmKDT")
+	want := `attachment; filename="metanfo-bundle (NmKDT).zip"; filename*=UTF-8''` + url.PathEscape("جدایی نادر از سیمین (NmKDT).zip")
+	if got != want {
+		t.Fatalf("Content-Disposition = %q, want %q", got, want)
+	}
+}
+
+func TestImageProxyUpstream404Returns404(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	// Point static.telewebion.ir check via directProxyHTTP transport rewrite in test.
+	provider := &stubProvider{name: "telewebion", items: map[string]*metanfo.Media{}}
+	svc := service.NewMediaServiceWithProviders([]metanfo.Provider{provider}, time.Hour)
+	app := fiber.New()
+	api := NewAPI(svc)
+	api.directProxyHTTP = &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			cloned := req.Clone(req.Context())
+			target, _ := url.Parse(srv.URL + req.URL.Path)
+			cloned.URL = target
+			cloned.Host = target.Host
+			return http.DefaultTransport.RoundTrip(cloned)
+		}),
+	}
+	noopLimiter := func(c fiber.Ctx) error { return c.Next() }
+	api.RegisterRoutes(app, noopLimiter)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/image?url="+url.QueryEscape("https://static.telewebion.ir/missing.jpg"), nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("GET /api/image failed: %v", err)
+	}
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("GET /api/image status = %d, want 404", resp.StatusCode)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
 }

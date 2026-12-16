@@ -103,7 +103,7 @@
     els.heroGenres.classList.toggle('hidden', genres.length === 0);
 
     els.heroInspectLink.href = ui.buildTitleUrl(item.id, item.provider, m.type || '');
-    els.heroDownloadLink.href = ui.buildNFOUrl(item.id, item.provider, m.type || '');
+    els.heroDownloadLink.href = ui.buildBundleUrl(item.id, item.provider, m.type || '');
     els.heroCopyCliBtn.dataset.cli = item.cli_command || '';
 
     renderHeroSwitcher();

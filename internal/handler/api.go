@@ -1,15 +1,24 @@
 package handler
 
 import (
+	"archive/zip"
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
+	"sync"
+	"time"
+	"unicode"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/kzeedev/metanfo"
+	"github.com/kzeedev/metanfo/nfo"
 	"github.com/kzeedev/metanfo/provider/imdb"
 	"github.com/kzeedev/metanfo/provider/telewebion"
 
@@ -82,6 +91,7 @@ func (a *API) RegisterRoutes(app *fiber.App, rateLimiter fiber.Handler) {
 	api.Get("/search", rateLimiter, a.Search)
 	api.Get("/fetch", rateLimiter, a.Fetch)
 	api.Get("/nfo", a.NFO)
+	api.Get("/bundle", rateLimiter, a.Bundle)
 	api.Get("/image", a.ImageProxy)
 }
 
@@ -289,6 +299,320 @@ func (a *API) NFO(c fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).Send([]byte(res.NFOXML))
 }
 
+func (a *API) Bundle(c fiber.Ctx) error {
+	id := strings.TrimSpace(c.Query("id"))
+	if id == "" {
+		return writeError(c, fiber.StatusBadRequest, "query parameter 'id' is required")
+	}
+
+	mediaType, err := parseMediaType(c.Query("type"))
+	if err != nil {
+		return writeError(c, fiber.StatusBadRequest, err.Error())
+	}
+
+	providerName := strings.TrimSpace(c.Query("provider"))
+	res, err := a.svc.Fetch(c.Context(), id, providerName, mediaType)
+	if err != nil {
+		return handleServiceError(c, err)
+	}
+	if res.Media == nil {
+		return writeError(c, fiber.StatusBadGateway, "empty media result")
+	}
+
+	mediaCopy := cloneMedia(res.Media)
+
+	httpClient := a.svc.DirectHTTPClient()
+	if res.Provider == "tmdb" || res.Provider == "anilist" || res.Provider == "imdb" {
+		httpClient = a.svc.IntlHTTPClient()
+	}
+
+	type bundleAsset struct {
+		basePath   string
+		rawURL     string
+		defaultExt string
+		target     *string
+		zipPath    string
+		data       []byte
+	}
+
+	assets := make([]*bundleAsset, 0, 4+len(mediaCopy.Cast))
+	addAsset := func(basePath, rawURL, defaultExt string, target *string) {
+		rawURL = strings.TrimSpace(rawURL)
+		if rawURL == "" {
+			*target = ""
+			return
+		}
+		assets = append(assets, &bundleAsset{
+			basePath:   basePath,
+			rawURL:     rawURL,
+			defaultExt: defaultExt,
+			target:     target,
+		})
+	}
+
+	addAsset("poster", mediaCopy.Artworks.Poster, ".jpg", &mediaCopy.Artworks.Poster)
+	addAsset("fanart", mediaCopy.Artworks.Fanart, ".jpg", &mediaCopy.Artworks.Fanart)
+	addAsset("clearlogo", mediaCopy.Artworks.ClearLogo, ".png", &mediaCopy.Artworks.ClearLogo)
+	addAsset("banner", mediaCopy.Artworks.Banner, ".jpg", &mediaCopy.Artworks.Banner)
+
+	usedActors := make(map[string]int, len(mediaCopy.Cast))
+	for i := range mediaCopy.Cast {
+		base := sanitizeAssetName(mediaCopy.Cast[i].Name)
+		if base == "" {
+			base = fmt.Sprintf("actor_%d", i+1)
+		}
+		usedActors[base]++
+		if usedActors[base] > 1 {
+			base = fmt.Sprintf("%s_%d", base, usedActors[base])
+		}
+		addAsset(".actors/"+base, mediaCopy.Cast[i].Thumb, ".jpg", &mediaCopy.Cast[i].Thumb)
+	}
+
+	sem := make(chan struct{}, 10)
+	var wg sync.WaitGroup
+	for _, asset := range assets {
+		wg.Add(1)
+		go func(as *bundleAsset) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			imgCtx, cancel := context.WithTimeout(c.Context(), 10*time.Second)
+			data, ext, err := fetchImageBytes(imgCtx, httpClient, as.rawURL, as.defaultExt)
+			cancel()
+			if err != nil {
+				*as.target = ""
+				return
+			}
+			as.zipPath = as.basePath + ext
+			as.data = data
+			*as.target = as.zipPath
+		}(asset)
+	}
+	wg.Wait()
+
+	nfoBytes, err := nfo.Marshal(mediaCopy)
+	if err != nil {
+		return writeError(c, fiber.StatusInternalServerError, "failed to marshal nfo")
+	}
+
+	nfoFilename := "movie.nfo"
+	if mediaCopy.Type == metanfo.MediaTypeTVShow {
+		nfoFilename = "tvshow.nfo"
+	}
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+
+	nfoEntry, err := zw.Create(nfoFilename)
+	if err != nil {
+		_ = zw.Close()
+		return writeError(c, fiber.StatusInternalServerError, "failed to create nfo zip entry")
+	}
+	if _, err := nfoEntry.Write(nfoBytes); err != nil {
+		_ = zw.Close()
+		return writeError(c, fiber.StatusInternalServerError, "failed to write nfo zip entry")
+	}
+
+	for _, asset := range assets {
+		if asset.zipPath == "" || len(asset.data) == 0 {
+			continue
+		}
+		w, err := zw.CreateHeader(&zip.FileHeader{
+			Name:   asset.zipPath,
+			Method: zip.Store,
+		})
+		if err != nil {
+			_ = zw.Close()
+			return writeError(c, fiber.StatusInternalServerError, "failed to create artwork zip entry")
+		}
+		if _, err := w.Write(asset.data); err != nil {
+			_ = zw.Close()
+			return writeError(c, fiber.StatusInternalServerError, "failed to write artwork zip entry")
+		}
+	}
+
+	if err := zw.Close(); err != nil {
+		return writeError(c, fiber.StatusInternalServerError, "failed to finalize zip archive")
+	}
+
+	c.Set(fiber.HeaderContentType, "application/zip")
+	c.Set(fiber.HeaderContentDisposition, buildBundleContentDisposition(mediaCopy, res.Provider, id))
+	return c.Status(fiber.StatusOK).Send(buf.Bytes())
+}
+
+func fetchImageBytes(ctx context.Context, client *http.Client, rawURL, defaultExt string) ([]byte, string, error) {
+	reqURL := rawURL
+	if parsed, err := url.Parse(rawURL); err == nil {
+		reqURL = encodeImageURL(parsed)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("User-Agent", browserUserAgent)
+	req.Header.Set("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, "", fmt.Errorf("unexpected status %d", resp.StatusCode)
+	}
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(data) > maxImageBytes {
+		return nil, "", errors.New("image exceeds maximum allowed size")
+	}
+
+	ext := detectImageExt(resp.Header.Get("Content-Type"), rawURL, defaultExt)
+	return data, ext, nil
+}
+
+func detectImageExt(contentType, rawURL, fallback string) string {
+	if mediaType, _, err := mime.ParseMediaType(contentType); err == nil {
+		switch mediaType {
+		case "image/jpeg":
+			return ".jpg"
+		case "image/png":
+			return ".png"
+		case "image/webp":
+			return ".webp"
+		}
+	}
+	if u, err := url.Parse(rawURL); err == nil {
+		ext := strings.ToLower(path.Ext(u.Path))
+		switch ext {
+		case ".jpg", ".jpeg":
+			return ".jpg"
+		case ".png", ".webp":
+			return ext
+		}
+	}
+	return fallback
+}
+
+func cloneMedia(m *metanfo.Media) *metanfo.Media {
+	cp := *m
+	if len(m.Cast) > 0 {
+		cp.Cast = make([]metanfo.Person, len(m.Cast))
+		copy(cp.Cast, m.Cast)
+	}
+	return &cp
+}
+
+func sanitizeAssetName(name string) string {
+	var b strings.Builder
+	lastUnderscore := false
+	for _, r := range strings.TrimSpace(name) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '.':
+			b.WriteRune(r)
+			lastUnderscore = false
+		case r == ' ' || r == '_':
+			if !lastUnderscore && b.Len() > 0 {
+				b.WriteByte('_')
+				lastUnderscore = true
+			}
+		}
+	}
+	return strings.Trim(b.String(), "_.")
+}
+
+func buildBundleContentDisposition(m *metanfo.Media, provider, fallbackID string) string {
+	mediaID := resolveBundleID(m, provider, fallbackID)
+	title := sanitizeBundleTitle(m.Title, false)
+
+	var utf8Base string
+	switch {
+	case title != "" && mediaID != "":
+		utf8Base = fmt.Sprintf("%s (%s)", title, mediaID)
+	case title != "":
+		utf8Base = title
+	case mediaID != "":
+		utf8Base = fmt.Sprintf("metanfo-bundle (%s)", mediaID)
+	default:
+		utf8Base = "metanfo-bundle"
+	}
+	utf8Filename := utf8Base + ".zip"
+
+	asciiTitle := sanitizeBundleTitle(m.Title, true)
+	var asciiBase string
+	switch {
+	case asciiTitle != "" && mediaID != "":
+		asciiBase = fmt.Sprintf("%s (%s)", asciiTitle, mediaID)
+	case asciiTitle != "":
+		asciiBase = asciiTitle
+	case mediaID != "":
+		asciiBase = fmt.Sprintf("metanfo-bundle (%s)", mediaID)
+	default:
+		asciiBase = "metanfo-bundle"
+	}
+	asciiFilename := asciiBase + ".zip"
+
+	if asciiFilename == utf8Filename {
+		return fmt.Sprintf(`attachment; filename="%s"`, asciiFilename)
+	}
+	return fmt.Sprintf(`attachment; filename="%s"; filename*=UTF-8''%s`, asciiFilename, url.PathEscape(utf8Filename))
+}
+
+func resolveBundleID(m *metanfo.Media, provider, fallbackID string) string {
+	var raw string
+	if m != nil && len(m.IDs) > 0 {
+		if provider != "" {
+			raw = m.IDs[provider]
+		}
+		if raw == "" {
+			raw = m.IDs["imdb"]
+		}
+		if raw == "" {
+			for _, v := range m.IDs {
+				if v != "" {
+					raw = v
+					break
+				}
+			}
+		}
+	}
+	if raw == "" {
+		raw = fallbackID
+	}
+	return sanitizeBundleTitle(raw, true)
+}
+
+func sanitizeBundleTitle(name string, asciiOnly bool) string {
+	var b strings.Builder
+	lastSpace := false
+	for _, r := range strings.TrimSpace(name) {
+		if asciiOnly && r > unicode.MaxASCII {
+			continue
+		}
+		if unicode.IsControl(r) {
+			continue
+		}
+		switch r {
+		case '/', '\\', ':', '*', '?', '"', '<', '>', '|':
+			continue
+		}
+		if unicode.IsSpace(r) {
+			if !lastSpace && b.Len() > 0 {
+				b.WriteByte(' ')
+				lastSpace = true
+			}
+			continue
+		}
+		b.WriteRune(r)
+		lastSpace = false
+	}
+	return strings.Trim(b.String(), " .")
+}
+
 func (a *API) ImageProxy(c fiber.Ctx) error {
 	rawURL := strings.TrimSpace(c.Query("url"))
 	if rawURL == "" {
@@ -300,7 +624,7 @@ func (a *API) ImageProxy(c fiber.Ctx) error {
 		return writeError(c, fiber.StatusForbidden, "image host is not allowed")
 	}
 
-	req, err := http.NewRequestWithContext(c.Context(), http.MethodGet, parsed.String(), nil)
+	req, err := http.NewRequestWithContext(c.Context(), http.MethodGet, encodeImageURL(parsed), nil)
 	if err != nil {
 		return writeError(c, fiber.StatusBadRequest, "invalid image url")
 	}
@@ -318,6 +642,9 @@ func (a *API) ImageProxy(c fiber.Ctx) error {
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone {
+		return writeError(c, fiber.StatusNotFound, fmt.Sprintf("upstream returned status %d", resp.StatusCode))
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return writeError(c, fiber.StatusBadGateway, fmt.Sprintf("upstream returned status %d", resp.StatusCode))
 	}
@@ -338,6 +665,12 @@ func (a *API) ImageProxy(c fiber.Ctx) error {
 	c.Set(fiber.HeaderContentType, contentType)
 	c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
 	return c.Send(data)
+}
+
+func encodeImageURL(u *url.URL) string {
+	cp := *u
+	cp.RawPath = ""
+	return cp.String()
 }
 
 func toMediaResponse(m *metanfo.Media) mediaResponse {

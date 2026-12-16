@@ -206,6 +206,7 @@
     const resolvedProvider = payload.provider || provider || '';
     const resolvedType = m.type || mediaType || '';
     const nfoHref = ui.buildNFOUrl(id, resolvedProvider, resolvedType);
+    const bundleHref = ui.buildBundleUrl(id, resolvedProvider, resolvedType);
 
     activeDetail = {
       nfoXml: payload.nfo_xml || '',
@@ -317,7 +318,7 @@
       els.plot.classList.add('hidden');
     }
 
-    els.downloadNfoLink.href = nfoHref;
+    els.downloadNfoLink.href = bundleHref;
     els.inspectorDownloadNfo.href = nfoHref;
     els.cliCode.textContent = activeDetail.cliCommand;
 
