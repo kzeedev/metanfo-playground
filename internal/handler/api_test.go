@@ -221,6 +221,7 @@ func TestEmbeddedStaticAssetsServed(t *testing.T) {
 		"/search",
 		"/styles.css",
 		"/assets/logo.png",
+		"/assets/social-preview.jpg",
 		"/assets/social-preview.webp",
 		"/js/common.js",
 		"/js/home.js",

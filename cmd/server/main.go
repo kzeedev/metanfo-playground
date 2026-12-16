@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -89,8 +90,31 @@ func servePage(name string) fiber.Handler {
 	if err != nil {
 		log.Fatalf("read embedded page %s: %v", name, err)
 	}
+	htmlTemplate := string(data)
 	return func(c fiber.Ctx) error {
 		c.Set(fiber.HeaderContentType, "text/html; charset=utf-8")
+		if base := requestBaseURL(c); base != "" {
+			rendered := strings.ReplaceAll(htmlTemplate, `content="/assets/social-preview.jpg"`, `content="`+base+`/assets/social-preview.jpg"`)
+			return c.Status(fiber.StatusOK).SendString(rendered)
+		}
 		return c.Status(fiber.StatusOK).Send(data)
 	}
+}
+
+func requestBaseURL(c fiber.Ctx) string {
+	host := strings.TrimSpace(strings.Split(c.Get("X-Forwarded-Host"), ",")[0])
+	if host == "" {
+		host = strings.TrimSpace(c.Host())
+	}
+	if host == "" {
+		return ""
+	}
+	scheme := strings.TrimSpace(strings.Split(c.Get("X-Forwarded-Proto"), ",")[0])
+	if scheme == "" {
+		scheme = c.Protocol()
+	}
+	if scheme == "" {
+		scheme = "https"
+	}
+	return scheme + "://" + host
 }
