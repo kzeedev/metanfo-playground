@@ -321,7 +321,7 @@
     els.inspectorDownloadNfo.href = nfoHref;
     els.cliCode.textContent = activeDetail.cliCommand;
 
-    renderCast(m.actors);
+    renderCast(m.cast);
     renderArtworks(artworks, m.title);
 
     els.nfoCodeBlock.textContent = activeDetail.nfoXml;

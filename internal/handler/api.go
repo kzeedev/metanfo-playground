@@ -85,7 +85,7 @@ func (a *API) RegisterRoutes(app *fiber.App, rateLimiter fiber.Handler) {
 	api.Get("/image", a.ImageProxy)
 }
 
-type actorResponse struct {
+type personResponse struct {
 	Name  string `json:"name"`
 	Role  string `json:"role,omitempty"`
 	Thumb string `json:"thumb,omitempty"`
@@ -111,7 +111,7 @@ type mediaResponse struct {
 	Genres        []string          `json:"genres,omitempty"`
 	Countries     []string          `json:"countries,omitempty"`
 	Directors     []string          `json:"directors,omitempty"`
-	Actors        []actorResponse   `json:"actors,omitempty"`
+	Cast          []personResponse  `json:"cast,omitempty"`
 	Artworks      artworksResponse  `json:"artworks"`
 }
 
@@ -345,12 +345,12 @@ func toMediaResponse(m *metanfo.Media) mediaResponse {
 		return mediaResponse{}
 	}
 
-	actors := make([]actorResponse, 0, len(m.Actors))
-	for _, actor := range m.Actors {
-		actors = append(actors, actorResponse{
-			Name:  actor.Name,
-			Role:  actor.Role,
-			Thumb: proxyImageURL(actor.Thumb),
+	cast := make([]personResponse, 0, len(m.Cast))
+	for _, person := range m.Cast {
+		cast = append(cast, personResponse{
+			Name:  person.Name,
+			Role:  person.Role,
+			Thumb: proxyImageURL(person.Thumb),
 		})
 	}
 
@@ -372,7 +372,7 @@ func toMediaResponse(m *metanfo.Media) mediaResponse {
 		Genres:        m.Genres,
 		Countries:     m.Countries,
 		Directors:     m.Directors,
-		Actors:        actors,
+		Cast:          cast,
 		Artworks: artworksResponse{
 			Poster:    proxyImageURL(m.Artworks.Poster),
 			Fanart:    proxyImageURL(m.Artworks.Fanart),

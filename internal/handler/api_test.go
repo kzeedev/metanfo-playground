@@ -72,7 +72,7 @@ func TestFetchAndNFOSharedCacheAndOriginalArtworkURLs(t *testing.T) {
 				Title: "The Matrix",
 				Year:  1999,
 				Plot:  "A computer hacker learns about the true nature of reality.",
-				Actors: []metanfo.Actor{
+				Cast: []metanfo.Person{
 					{Name: "Keanu Reeves", Role: "Neo", Thumb: origThumb},
 				},
 				Artworks: metanfo.Artworks{
@@ -116,8 +116,8 @@ func TestFetchAndNFOSharedCacheAndOriginalArtworkURLs(t *testing.T) {
 	if !strings.HasPrefix(payload.Media.Artworks.Fanart, "/api/image?url=") {
 		t.Errorf("JSON media fanart = %q, want /api/image?url= prefix", payload.Media.Artworks.Fanart)
 	}
-	if len(payload.Media.Actors) != 1 || !strings.HasPrefix(payload.Media.Actors[0].Thumb, "/api/image?url=") {
-		t.Errorf("JSON media actor thumb not proxied: %+v", payload.Media.Actors)
+	if len(payload.Media.Cast) != 1 || !strings.HasPrefix(payload.Media.Cast[0].Thumb, "/api/image?url=") {
+		t.Errorf("JSON media cast thumb not proxied: %+v", payload.Media.Cast)
 	}
 
 	if strings.Contains(payload.NFOXML, "/api/image?url=") {
