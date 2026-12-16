@@ -211,7 +211,7 @@
           href="/title?id=https%3A%2F%2Ftelewebion.ir%2Fproduct%2F0xc847d4c&provider=telewebion&type=tvshow"
           class="rounded-full border border-white/10 bg-surface/80 px-3 py-1 text-slate-300 transition hover:border-amberbrand/50 hover:text-amberbrand"
         >
-          Telewebion Sample
+          Marde Sehezar Chehreh (Telewebion)
         </a>
       </div>
     </div>
@@ -238,81 +238,86 @@
     </section>
 
     <!-- Cinematic Hero Banner -->
-    <section id="hero-content" aria-label="Featured title" class="relative hidden min-h-[450px] w-full overflow-hidden bg-surface sm:min-h-[540px]">
-      <img
-        id="hero-backdrop"
-        alt=""
-        fetchpriority="high"
-        data-fallback="hide"
-        class="absolute inset-0 hidden h-full w-full object-cover object-center"
-      >
-      <div class="hero-gradient-left absolute inset-0"></div>
-      <div class="hero-gradient-bottom absolute inset-0"></div>
+    <section id="hero-content" aria-label="Featured titles" class="relative hidden w-full overflow-hidden bg-surface">
+      <div id="hero-track" class="carousel-track flex w-full snap-x snap-mandatory overflow-x-auto"></div>
+      <div id="hero-switcher" class="flex items-center justify-center gap-2 bg-navy/60 py-3 sm:bg-transparent sm:py-0 sm:absolute sm:bottom-12 sm:right-8"></div>
 
-      <div class="relative mx-auto flex min-h-[450px] max-w-7xl items-end justify-between px-4 pb-12 pt-20 sm:min-h-[540px] sm:px-6 lg:px-8">
-        <div class="max-w-2xl">
-          <div class="mb-3 flex flex-wrap items-center gap-2">
-            <span id="hero-provider" class="rounded-full border border-cyanbrand/35 bg-cyanbrand/15 px-3 py-0.5 text-xs font-semibold uppercase tracking-wider text-cyanbrand"></span>
-            <span id="hero-type" class="hidden rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wider text-slate-200"></span>
-          </div>
-
+      <template id="hero-slide-template">
+        <div class="relative min-h-[450px] w-full shrink-0 snap-start overflow-hidden bg-surface sm:min-h-[540px]">
           <img
-            id="hero-clearlogo"
+            data-hero-backdrop
             alt=""
             data-fallback="hide"
-            class="mb-4 hidden max-h-24 w-auto object-contain drop-shadow-2xl"
+            class="absolute inset-0 hidden h-full w-full object-cover object-center"
           >
-          <h1 id="hero-title" dir="auto" data-logo-fallback class="text-3xl font-extrabold tracking-tight text-white drop-shadow sm:text-5xl"></h1>
+          <div class="hero-gradient-left absolute inset-0"></div>
+          <div class="hero-gradient-bottom absolute inset-0"></div>
 
-          <div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-300">
-            <span id="hero-rating" class="hidden items-center gap-1 rounded-md bg-amberbrand/20 px-2 py-0.5 font-semibold text-amberbrand"></span>
-            <span id="hero-year" class="hidden"></span>
-            <span id="hero-runtime" class="hidden"></span>
-          </div>
+          <div class="relative mx-auto flex min-h-[450px] max-w-7xl flex-col justify-end px-4 pb-8 pt-24 sm:min-h-[540px] sm:px-6 sm:pb-12 sm:pt-20 lg:px-8">
+            <div class="w-full max-w-2xl">
+              <div class="mb-3 flex flex-wrap items-center gap-2">
+                <span data-hero-provider class="rounded-full border border-cyanbrand/35 bg-cyanbrand/15 px-3 py-0.5 text-xs font-semibold uppercase tracking-wider text-cyanbrand"></span>
+                <span data-hero-type class="hidden rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wider text-slate-200"></span>
+              </div>
 
-          <p id="hero-plot" dir="auto" class="mt-4 hidden line-clamp-3 max-w-xl text-sm text-justify leading-relaxed text-slate-200/90 sm:text-base"></p>
+              <img
+                data-hero-clearlogo
+                alt=""
+                data-fallback="hide"
+                class="mb-4 hidden max-h-16 w-auto max-w-full object-contain drop-shadow-2xl sm:max-h-24"
+              >
+              <h1 data-hero-title dir="auto" data-logo-fallback class="text-3xl font-extrabold tracking-tight text-white drop-shadow sm:text-5xl"></h1>
 
-          <div id="hero-genres" class="mt-4 hidden flex-wrap items-center gap-2 text-xs text-slate-300"></div>
+              <div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-300">
+                <span data-hero-rating class="hidden items-center gap-1 rounded-md bg-amberbrand/20 px-2 py-0.5 font-semibold text-amberbrand"></span>
+                <span data-hero-year class="hidden"></span>
+                <span data-hero-runtime class="hidden"></span>
+              </div>
 
-          <div class="mt-6 flex flex-wrap items-center gap-3">
-            <a
-              id="hero-inspect-link"
-              href="/"
-              class="inline-flex items-center gap-2 rounded-full bg-cyanbrand px-6 py-2.5 text-sm font-semibold text-navy shadow-lg shadow-cyanbrand/25 transition hover:bg-cyanhover active:scale-[0.98]"
-            >
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>
-              </svg>
-              Inspect NFO
-            </a>
+              <p data-hero-plot dir="auto" class="mt-4 hidden line-clamp-3 max-w-xl text-sm text-justify leading-relaxed text-slate-200/90 sm:text-base"></p>
 
-            <a
-              id="hero-download-link"
-              href="#"
-              class="glass-icon-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-slate-100"
-            >
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
-              </svg>
-              Download Bundle (.zip)
-            </a>
+              <div data-hero-genres class="mt-4 hidden flex-wrap items-center gap-2 text-xs text-slate-300"></div>
 
-            <button
-              type="button"
-              id="hero-copy-cli-btn"
-              title="Copy CLI command"
-              aria-label="Copy CLI command"
-              class="glass-icon-btn inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-100"
-            >
-              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>
-              </svg>
-            </button>
+              <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <a
+                  data-hero-inspect-link
+                  href="/"
+                  class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-cyanbrand px-6 py-2.5 text-sm font-semibold text-navy shadow-lg shadow-cyanbrand/25 transition hover:bg-cyanhover active:scale-[0.98] sm:w-auto"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>
+                  </svg>
+                  Inspect NFO
+                </a>
+
+                <a
+                  data-hero-download-link
+                  href="#"
+                  class="glass-icon-btn inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-slate-100 sm:w-auto"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+                  </svg>
+                  Download Bundle (.zip)
+                </a>
+
+                <button
+                  type="button"
+                  data-hero-copy-cli
+                  title="Copy CLI command"
+                  aria-label="Copy CLI command"
+                  class="glass-icon-btn inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm font-medium text-slate-100 sm:w-10"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>
+                  </svg>
+                  <span class="sm:hidden">Copy CLI Command</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-
-        <div id="hero-switcher" class="hidden items-center gap-2 self-end pb-1"></div>
-      </div>
+      </template>
     </section>
 
     <!-- Carousels Skeleton -->

@@ -295,11 +295,11 @@
               <p id="detail-plot" dir="auto" class="mt-4 hidden max-w-3xl text-sm text-justify leading-relaxed text-slate-200 sm:text-base"></p>
 
               <!-- Action Row -->
-              <div class="mt-6 flex flex-wrap items-center gap-3">
+              <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <a
                   id="detail-download-nfo"
                   href="#"
-                  class="inline-flex items-center gap-2 rounded-full bg-cyanbrand px-6 py-2.5 text-sm font-semibold text-navy shadow-lg shadow-cyanbrand/25 transition hover:bg-cyanhover active:scale-[0.98]"
+                  class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-cyanbrand px-6 py-2.5 text-sm font-semibold text-navy shadow-lg shadow-cyanbrand/25 transition hover:bg-cyanhover active:scale-[0.98] sm:w-auto"
                 >
                   <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
@@ -310,9 +310,9 @@
                 <button
                   type="button"
                   id="detail-copy-cli"
-                  class="group inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/15 bg-surface px-4 py-2.5 text-sm text-slate-200 transition hover:border-cyanbrand/50 hover:text-white"
+                  class="group inline-flex w-full items-center justify-between gap-2.5 rounded-full border border-white/15 bg-surface px-4 py-2.5 text-sm text-slate-200 transition hover:border-cyanbrand/50 hover:text-white sm:w-auto sm:max-w-full"
                 >
-                  <code id="detail-cli-code" class="font-mono-code max-w-[16rem] truncate text-xs text-cyanbrand sm:max-w-xs"></code>
+                  <code id="detail-cli-code" class="font-mono-code min-w-0 flex-1 truncate text-left text-xs text-cyanbrand sm:flex-none sm:max-w-xs"></code>
                   <svg class="h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-cyanbrand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
                   </svg>
@@ -321,7 +321,7 @@
                 <button
                   type="button"
                   id="detail-jump-inspector"
-                  class="glass-icon-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-slate-100"
+                  class="glass-icon-btn inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-slate-100 sm:w-auto"
                 >
                   Jump to NFO XML
                   <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

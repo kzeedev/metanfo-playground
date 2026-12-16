@@ -8,19 +8,8 @@
   const els = {
     heroSkeleton: document.getElementById('hero-skeleton'),
     heroContent: document.getElementById('hero-content'),
-    heroBackdrop: document.getElementById('hero-backdrop'),
-    heroProvider: document.getElementById('hero-provider'),
-    heroType: document.getElementById('hero-type'),
-    heroClearLogo: document.getElementById('hero-clearlogo'),
-    heroTitle: document.getElementById('hero-title'),
-    heroRating: document.getElementById('hero-rating'),
-    heroYear: document.getElementById('hero-year'),
-    heroRuntime: document.getElementById('hero-runtime'),
-    heroPlot: document.getElementById('hero-plot'),
-    heroGenres: document.getElementById('hero-genres'),
-    heroInspectLink: document.getElementById('hero-inspect-link'),
-    heroDownloadLink: document.getElementById('hero-download-link'),
-    heroCopyCliBtn: document.getElementById('hero-copy-cli-btn'),
+    heroTrack: document.getElementById('hero-track'),
+    heroSlideTemplate: document.getElementById('hero-slide-template'),
     heroSwitcher: document.getElementById('hero-switcher'),
 
     carouselsSkeleton: document.getElementById('carousels-skeleton'),
@@ -29,83 +18,91 @@
     exploreEmptyMsg: document.getElementById('explore-empty-msg'),
   };
 
-  function renderHero(index) {
-    const item = heroItems[index];
-    if (!item) return;
-    activeHeroIndex = index;
+  function renderHeroSlides(items) {
+    if (!els.heroTrack || !els.heroSlideTemplate) return;
+    els.heroTrack.innerHTML = '';
 
-    const m = item.media || {};
-    const artworks = m.artworks || {};
-    const backdrop = artworks.fanart || artworks.banner || artworks.poster || '';
+    items.forEach((item, idx) => {
+      const m = item.media || {};
+      const artworks = m.artworks || {};
+      const backdrop = artworks.fanart || artworks.banner || artworks.poster || '';
 
-    if (backdrop) {
-      els.heroBackdrop.src = backdrop;
-      els.heroBackdrop.alt = m.title || '';
-      els.heroBackdrop.classList.remove('hidden');
-    } else {
-      els.heroBackdrop.removeAttribute('src');
-      els.heroBackdrop.classList.add('hidden');
-    }
+      const frag = els.heroSlideTemplate.content.cloneNode(true);
+      const slide = frag.firstElementChild;
 
-    els.heroProvider.textContent = item.provider || 'featured';
-    if (m.type) {
-      els.heroType.textContent = m.type;
-      els.heroType.classList.remove('hidden');
-    } else {
-      els.heroType.classList.add('hidden');
-    }
+      const backdropEl = slide.querySelector('[data-hero-backdrop]');
+      if (backdrop) {
+        backdropEl.src = backdrop;
+        backdropEl.alt = m.title || '';
+        if (idx === 0) backdropEl.setAttribute('fetchpriority', 'high');
+        backdropEl.classList.remove('hidden');
+      }
 
-    els.heroTitle.textContent = m.title || '';
-    if (artworks.clear_logo) {
-      els.heroClearLogo.src = artworks.clear_logo;
-      els.heroClearLogo.alt = m.title || '';
-      els.heroClearLogo.classList.remove('hidden');
-      els.heroTitle.classList.add('hidden');
-    } else {
-      els.heroClearLogo.removeAttribute('src');
-      els.heroClearLogo.classList.add('hidden');
-      els.heroTitle.classList.remove('hidden');
-    }
+      slide.querySelector('[data-hero-provider]').textContent = item.provider || 'featured';
+      const typeEl = slide.querySelector('[data-hero-type]');
+      if (m.type) {
+        typeEl.textContent = m.type;
+        typeEl.classList.remove('hidden');
+      }
 
-    if (m.rating > 0) {
-      els.heroRating.textContent = `★ ${m.rating.toFixed(1)}`;
-      els.heroRating.classList.remove('hidden');
-    } else {
-      els.heroRating.classList.add('hidden');
-    }
+      const titleEl = slide.querySelector('[data-hero-title]');
+      titleEl.textContent = m.title || '';
+      const clearLogoEl = slide.querySelector('[data-hero-clearlogo]');
+      if (artworks.clear_logo) {
+        clearLogoEl.src = artworks.clear_logo;
+        clearLogoEl.alt = m.title || '';
+        clearLogoEl.classList.remove('hidden');
+        titleEl.classList.add('hidden');
+      }
 
-    if (m.year) {
-      els.heroYear.textContent = String(m.year);
-      els.heroYear.classList.remove('hidden');
-    } else {
-      els.heroYear.classList.add('hidden');
-    }
+      const ratingEl = slide.querySelector('[data-hero-rating]');
+      if (m.rating > 0) {
+        ratingEl.textContent = `★ ${m.rating.toFixed(1)}`;
+        ratingEl.classList.remove('hidden');
+      }
 
-    const runtime = ui.formatRuntime(m.runtime);
-    if (runtime) {
-      els.heroRuntime.textContent = `• ${runtime}`;
-      els.heroRuntime.classList.remove('hidden');
-    } else {
-      els.heroRuntime.classList.add('hidden');
-    }
+      const yearEl = slide.querySelector('[data-hero-year]');
+      if (m.year) {
+        yearEl.textContent = String(m.year);
+        yearEl.classList.remove('hidden');
+      }
 
-    if (m.plot) {
-      els.heroPlot.textContent = m.plot;
-      els.heroPlot.classList.remove('hidden');
-    } else {
-      els.heroPlot.classList.add('hidden');
-    }
+      const runtimeEl = slide.querySelector('[data-hero-runtime]');
+      const runtime = ui.formatRuntime(m.runtime);
+      if (runtime) {
+        runtimeEl.textContent = `• ${runtime}`;
+        runtimeEl.classList.remove('hidden');
+      }
 
-    const genres = Array.isArray(m.genres) ? m.genres.slice(0, 4) : [];
-    els.heroGenres.innerHTML = genres
-      .map((g) => `<span class="rounded-full bg-white/[0.08] px-2.5 py-1">${ui.escapeHTML(g)}</span>`)
-      .join('');
-    els.heroGenres.classList.toggle('hidden', genres.length === 0);
+      const plotEl = slide.querySelector('[data-hero-plot]');
+      if (m.plot) {
+        plotEl.textContent = m.plot;
+        plotEl.classList.remove('hidden');
+      }
 
-    els.heroInspectLink.href = ui.buildTitleUrl(item.id, item.provider, m.type || '');
-    els.heroDownloadLink.href = ui.buildBundleUrl(item.id, item.provider, m.type || '');
-    els.heroCopyCliBtn.dataset.cli = item.cli_command || '';
+      const genresEl = slide.querySelector('[data-hero-genres]');
+      const genres = Array.isArray(m.genres) ? m.genres.slice(0, 4) : [];
+      if (genres.length) {
+        genresEl.innerHTML = genres
+          .map((g) => `<span class="rounded-full bg-white/[0.08] px-2.5 py-1">${ui.escapeHTML(g)}</span>`)
+          .join('');
+        genresEl.classList.remove('hidden');
+        genresEl.classList.add('flex');
+      }
 
+      slide.querySelector('[data-hero-inspect-link]').href = ui.buildTitleUrl(item.id, item.provider, m.type || '');
+      slide.querySelector('[data-hero-download-link]').href = ui.buildBundleUrl(item.id, item.provider, m.type || '');
+
+      const copyBtn = slide.querySelector('[data-hero-copy-cli]');
+      copyBtn.addEventListener('click', () => {
+        ui.copyToClipboard(item.cli_command || '', 'CLI command copied!');
+      });
+
+      ui.attachImageFallbacks(slide);
+      els.heroTrack.appendChild(slide);
+    });
+
+    activeHeroIndex = 0;
     renderHeroSwitcher();
   }
 
@@ -125,8 +122,21 @@
       btn.className = idx === activeHeroIndex
         ? 'h-2 w-7 rounded-full bg-cyanbrand transition-all'
         : 'h-2 w-2 rounded-full bg-white/30 transition-all hover:bg-white/60';
-      btn.addEventListener('click', () => renderHero(idx));
+      btn.addEventListener('click', () => {
+        if (!els.heroTrack) return;
+        els.heroTrack.scrollTo({ left: idx * els.heroTrack.clientWidth, behavior: 'smooth' });
+      });
       els.heroSwitcher.appendChild(btn);
+    });
+  }
+
+  function updateActiveHeroDot(idx) {
+    if (idx === activeHeroIndex || !els.heroSwitcher) return;
+    activeHeroIndex = idx;
+    Array.from(els.heroSwitcher.children).forEach((btn, i) => {
+      btn.className = i === activeHeroIndex
+        ? 'h-2 w-7 rounded-full bg-cyanbrand transition-all'
+        : 'h-2 w-2 rounded-full bg-white/30 transition-all hover:bg-white/60';
     });
   }
 
@@ -216,7 +226,7 @@
       const heroSource = categories.find((c) => c.id !== 'trending') || categories[0];
       heroItems = heroSource.items.slice(0, 5);
       els.heroContent.classList.remove('hidden');
-      renderHero(0);
+      renderHeroSlides(heroItems);
 
       els.carouselsContainer.classList.remove('hidden');
       renderCarousels(categories);
@@ -229,12 +239,19 @@
   }
 
   function initHeroEvents() {
-    if (els.heroCopyCliBtn) {
-      els.heroCopyCliBtn.addEventListener('click', () => {
-        ui.copyToClipboard(els.heroCopyCliBtn.dataset.cli || '', 'CLI command copied!');
+    if (!els.heroTrack) return;
+    let rafPending = false;
+    els.heroTrack.addEventListener('scroll', () => {
+      if (rafPending) return;
+      rafPending = true;
+      window.requestAnimationFrame(() => {
+        rafPending = false;
+        const width = els.heroTrack.clientWidth;
+        if (width <= 0) return;
+        const idx = Math.max(0, Math.min(heroItems.length - 1, Math.round(els.heroTrack.scrollLeft / width)));
+        updateActiveHeroDot(idx);
       });
-    }
-    ui.attachImageFallbacks(els.heroContent);
+    }, { passive: true });
   }
 
   function init() {
