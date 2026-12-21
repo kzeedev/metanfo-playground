@@ -26,6 +26,43 @@ import (
 	"github.com/kzeedev/metanfo-playground/internal/config"
 )
 
+const DefaultLanguage = "en-US"
+
+type LanguageInfo struct {
+	Code  string `json:"code"`
+	Label string `json:"label"`
+}
+
+var supportedLanguages = []LanguageInfo{
+	{Code: "en-US", Label: "English (en-US)"},
+	{Code: "fa-IR", Label: "Persian (fa-IR)"},
+	{Code: "fr-FR", Label: "French (fr-FR)"},
+	{Code: "de-DE", Label: "German (de-DE)"},
+	{Code: "es-ES", Label: "Spanish (es-ES)"},
+	{Code: "ja-JP", Label: "Japanese (ja-JP)"},
+	{Code: "ar-SA", Label: "Arabic (ar-SA)"},
+	{Code: "tr-TR", Label: "Turkish (tr-TR)"},
+}
+
+func SupportedLanguages() []LanguageInfo {
+	out := make([]LanguageInfo, len(supportedLanguages))
+	copy(out, supportedLanguages)
+	return out
+}
+
+func NormalizeLanguage(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return DefaultLanguage, true
+	}
+	for _, l := range supportedLanguages {
+		if strings.EqualFold(trimmed, l.Code) {
+			return l.Code, true
+		}
+	}
+	return "", false
+}
+
 type ProviderInfo struct {
 	Name           string `json:"name"`
 	SupportsSearch bool   `json:"supports_search"`
@@ -116,6 +153,9 @@ const (
 
 type MediaService struct {
 	client        *metanfo.Client
+	clientsMu     sync.RWMutex
+	clientsByLang map[string]*metanfo.Client
+	tmdbAPIKey    string
 	providers     []metanfo.Provider
 	providerInfos []ProviderInfo
 	directHTTP    *http.Client
@@ -128,10 +168,27 @@ func NewMediaService(cfg config.Config) (*MediaService, error) {
 	directClient := newHTTPClient(nil)
 	intlClient := newHTTPClient(cfg.HTTPProxy)
 
+	providers, err := buildProviders(cfg.TMDBAPIKey, DefaultLanguage, directClient, intlClient)
+	if err != nil {
+		return nil, err
+	}
+
+	store := cache.New(context.Background(), cfg.RedisURL)
+	svc := newMediaService(providers, directClient, intlClient, store, cfg.CacheTTL)
+	svc.tmdbAPIKey = cfg.TMDBAPIKey
+	return svc, nil
+}
+
+func buildProviders(tmdbKey, lang string, directClient, intlClient *http.Client) ([]metanfo.Provider, error) {
 	providers := make([]metanfo.Provider, 0, 9)
 
-	if cfg.TMDBAPIKey != "" {
-		tmdbProvider, err := tmdb.New(cfg.TMDBAPIKey, tmdb.WithHTTPClient(intlClient))
+	if tmdbKey != "" {
+		tmdbProvider, err := tmdb.New(
+			tmdbKey,
+			tmdb.WithLanguage(lang),
+			tmdb.WithFallbackLanguage(DefaultLanguage),
+			tmdb.WithHTTPClient(intlClient),
+		)
 		if err != nil {
 			return nil, fmt.Errorf("init tmdb provider: %w", err)
 		}
@@ -152,8 +209,7 @@ func NewMediaService(cfg config.Config) (*MediaService, error) {
 		tamashakhoneh.New(tamashakhoneh.WithHTTPClient(directClient)),
 	)
 
-	store := cache.New(context.Background(), cfg.RedisURL)
-	return newMediaService(providers, directClient, intlClient, store, cfg.CacheTTL), nil
+	return providers, nil
 }
 
 func NewMediaServiceWithProviders(providers []metanfo.Provider, cacheTTL time.Duration) *MediaService {
@@ -186,6 +242,7 @@ func newMediaService(providers []metanfo.Provider, directClient, intlClient *htt
 
 	return &MediaService{
 		client:        client,
+		clientsByLang: map[string]*metanfo.Client{DefaultLanguage: client},
 		providers:     providers,
 		providerInfos: infos,
 		directHTTP:    directClient,
@@ -193,6 +250,39 @@ func newMediaService(providers []metanfo.Provider, directClient, intlClient *htt
 		store:         store,
 		cacheTTL:      cacheTTL,
 	}
+}
+
+func (s *MediaService) clientForLanguage(lang string) *metanfo.Client {
+	norm, ok := NormalizeLanguage(lang)
+	if !ok || norm == DefaultLanguage || s.tmdbAPIKey == "" {
+		return s.client
+	}
+
+	s.clientsMu.RLock()
+	existing, found := s.clientsByLang[norm]
+	s.clientsMu.RUnlock()
+	if found {
+		return existing
+	}
+
+	providers, err := buildProviders(s.tmdbAPIKey, norm, s.directHTTP, s.intlHTTP)
+	if err != nil {
+		return s.client
+	}
+
+	c := metanfo.New(
+		metanfo.WithHTTPClient(s.directHTTP),
+		metanfo.WithProvider(providers...),
+	)
+
+	s.clientsMu.Lock()
+	if existing, race := s.clientsByLang[norm]; race {
+		s.clientsMu.Unlock()
+		return existing
+	}
+	s.clientsByLang[norm] = c
+	s.clientsMu.Unlock()
+	return c
 }
 
 func (s *MediaService) CacheBackend() string {
@@ -234,35 +324,41 @@ func (s *MediaService) Providers() []ProviderInfo {
 	return out
 }
 
-func (s *MediaService) Search(ctx context.Context, query, providerName string, mediaType metanfo.MediaType) ([]metanfo.SearchResult, error) {
+func (s *MediaService) Search(ctx context.Context, query, providerName string, mediaType metanfo.MediaType, lang string) ([]metanfo.SearchResult, error) {
 	query = strings.TrimSpace(query)
 	providerName = strings.ToLower(strings.TrimSpace(providerName))
+	client := s.clientForLanguage(lang)
 
 	if providerName != "" {
-		return s.client.SearchFrom(ctx, providerName, query, mediaType)
+		return client.SearchFrom(ctx, providerName, query, mediaType)
 	}
-	return s.client.Search(ctx, query, mediaType)
+	return client.Search(ctx, query, mediaType)
 }
 
 func normalizeMediaType(mt metanfo.MediaType) metanfo.MediaType {
 	return metanfo.MediaType(strings.ToLower(strings.TrimSpace(string(mt))))
 }
 
-func fetchCacheKey(providerName, id string, mediaType metanfo.MediaType) string {
-	return fmt.Sprintf("%s%s|%s|%s",
+func fetchCacheKey(providerName, id string, mediaType metanfo.MediaType, lang string) string {
+	normLang, ok := NormalizeLanguage(lang)
+	if !ok {
+		normLang = DefaultLanguage
+	}
+	return fmt.Sprintf("%s%s:%s|%s|%s",
 		fetchKeyPrefix,
+		normLang,
 		strings.ToLower(strings.TrimSpace(providerName)),
 		strings.TrimSpace(id),
 		normalizeMediaType(mediaType),
 	)
 }
 
-func canonicalFetchKey(res *FetchResult) string {
+func canonicalFetchKey(res *FetchResult, lang string) string {
 	var mt metanfo.MediaType
 	if res.Media != nil {
 		mt = res.Media.Type
 	}
-	return fetchCacheKey(res.Provider, res.ID, mt)
+	return fetchCacheKey(res.Provider, res.ID, mt, lang)
 }
 
 func (s *MediaService) getCachedFetch(ctx context.Context, key string) (*FetchResult, bool) {
@@ -277,35 +373,40 @@ func (s *MediaService) getCachedFetch(ctx context.Context, key string) (*FetchRe
 	return &res, true
 }
 
-func (s *MediaService) FetchAndTrack(ctx context.Context, id, providerName string, mediaType metanfo.MediaType) (*FetchResult, error) {
-	res, err := s.Fetch(ctx, id, providerName, mediaType)
+func (s *MediaService) FetchAndTrack(ctx context.Context, id, providerName string, mediaType metanfo.MediaType, lang string) (*FetchResult, error) {
+	res, err := s.Fetch(ctx, id, providerName, mediaType, lang)
 	if err != nil {
 		return nil, err
 	}
 	if res != nil && res.Media != nil {
-		_ = s.store.IncrementScore(ctx, canonicalFetchKey(res))
+		_ = s.store.IncrementScore(ctx, canonicalFetchKey(res, lang))
 	}
 	return res, nil
 }
 
-func (s *MediaService) Fetch(ctx context.Context, id, providerName string, mediaType metanfo.MediaType) (*FetchResult, error) {
+func (s *MediaService) Fetch(ctx context.Context, id, providerName string, mediaType metanfo.MediaType, lang string) (*FetchResult, error) {
 	id = strings.TrimSpace(id)
 	providerName = strings.ToLower(strings.TrimSpace(providerName))
 	mediaType = normalizeMediaType(mediaType)
+	normLang, ok := NormalizeLanguage(lang)
+	if !ok {
+		normLang = DefaultLanguage
+	}
 
-	cacheKey := fetchCacheKey(providerName, id, mediaType)
+	cacheKey := fetchCacheKey(providerName, id, mediaType, normLang)
 	if cached, ok := s.getCachedFetch(ctx, cacheKey); ok {
 		return cached, nil
 	}
 
+	client := s.clientForLanguage(normLang)
 	var (
 		media *metanfo.Media
 		err   error
 	)
 	if providerName != "" {
-		media, err = s.client.FetchFrom(ctx, providerName, id, mediaType)
+		media, err = client.FetchFrom(ctx, providerName, id, mediaType)
 	} else {
-		media, err = s.client.Fetch(ctx, id, mediaType)
+		media, err = client.Fetch(ctx, id, mediaType)
 	}
 	if err != nil {
 		return nil, err
@@ -321,29 +422,29 @@ func (s *MediaService) Fetch(ctx context.Context, id, providerName string, media
 		ID:         id,
 		Media:      media,
 		NFOXML:     string(nfoBytes),
-		CLICommand: CLICommand(id, providerName, mediaType),
+		CLICommand: CLICommand(id, providerName, mediaType, normLang),
 		Provider:   resolvedProvider,
 	}
 
 	if encoded, err := json.Marshal(result); err == nil {
 		keys := map[string]struct{}{
-			cacheKey:                 {},
-			canonicalFetchKey(result): {},
+			cacheKey:                            {},
+			canonicalFetchKey(result, normLang): {},
 		}
 		if providerName == "" {
 			if mediaType != metanfo.MediaTypeAny {
-				keys[fetchCacheKey("", id, metanfo.MediaTypeAny)] = struct{}{}
+				keys[fetchCacheKey("", id, metanfo.MediaTypeAny, normLang)] = struct{}{}
 			} else if media != nil && media.Type != metanfo.MediaTypeAny {
-				keys[fetchCacheKey("", id, media.Type)] = struct{}{}
+				keys[fetchCacheKey("", id, media.Type, normLang)] = struct{}{}
 			}
 			if resolvedProvider != "" {
-				keys[fetchCacheKey(resolvedProvider, id, mediaType)] = struct{}{}
+				keys[fetchCacheKey(resolvedProvider, id, mediaType, normLang)] = struct{}{}
 				if media != nil && media.Type != metanfo.MediaTypeAny {
-					keys[fetchCacheKey(resolvedProvider, id, media.Type)] = struct{}{}
+					keys[fetchCacheKey(resolvedProvider, id, media.Type, normLang)] = struct{}{}
 				}
 			}
 		} else if media != nil && media.Type != metanfo.MediaTypeAny && mediaType == metanfo.MediaTypeAny {
-			keys[fetchCacheKey(providerName, id, media.Type)] = struct{}{}
+			keys[fetchCacheKey(providerName, id, media.Type, normLang)] = struct{}{}
 		}
 		for k := range keys {
 			_ = s.store.Set(ctx, k, encoded, s.cacheTTL)
@@ -408,7 +509,7 @@ func (s *MediaService) Featured(ctx context.Context) []FeaturedCategory {
 				itemCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 				defer cancel()
 
-				res, err := s.Fetch(itemCtx, itemSeed.ID, itemSeed.Provider, itemSeed.MediaType)
+				res, err := s.Fetch(itemCtx, itemSeed.ID, itemSeed.Provider, itemSeed.MediaType, DefaultLanguage)
 				if err != nil || res == nil || res.Media == nil {
 					return
 				}
@@ -454,7 +555,7 @@ func (s *MediaService) Featured(ctx context.Context) []FeaturedCategory {
 	return categories
 }
 
-func CLICommand(id, providerName string, mediaType metanfo.MediaType) string {
+func CLICommand(id, providerName string, mediaType metanfo.MediaType, lang string) string {
 	var parts []string
 	parts = append(parts, "metanfo", "fetch")
 	if providerName != "" {
@@ -462,6 +563,9 @@ func CLICommand(id, providerName string, mediaType metanfo.MediaType) string {
 	}
 	if mediaType != metanfo.MediaTypeAny {
 		parts = append(parts, "--type", string(mediaType))
+	}
+	if normLang, ok := NormalizeLanguage(lang); ok && normLang != DefaultLanguage {
+		parts = append(parts, "--lang", normLang)
 	}
 	parts = append(parts, fmt.Sprintf("%q", id))
 	return strings.Join(parts, " ")

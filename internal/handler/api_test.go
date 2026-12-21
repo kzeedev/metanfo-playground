@@ -617,3 +617,86 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 	return f(r)
 }
+
+func TestLanguageValidationCacheIsolationAndCLICommand(t *testing.T) {
+	provider := &stubProvider{
+		name: "tmdb",
+		items: map[string]*metanfo.Media{
+			"tt0133093": {
+				IDs:   map[string]string{"imdb": "tt0133093"},
+				Type:  metanfo.MediaTypeMovie,
+				Title: "The Matrix",
+				Year:  1999,
+			},
+		},
+	}
+
+	app := newTestApp(provider)
+
+	// Invalid lang returns 400.
+	badResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/fetch?id=tt0133093&lang=xx-INVALID", nil))
+	if err != nil {
+		t.Fatalf("GET /api/fetch invalid lang failed: %v", err)
+	}
+	badResp.Body.Close()
+	if badResp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("invalid lang status = %d, want 400", badResp.StatusCode)
+	}
+
+	// Fetch en-US (default) -> 1 upstream call, no --lang flag in CLI.
+	enResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/fetch?id=tt0133093&lang=en-US", nil))
+	if err != nil {
+		t.Fatalf("GET /api/fetch en-US failed: %v", err)
+	}
+	var enPayload fetchResponse
+	_ = json.NewDecoder(enResp.Body).Decode(&enPayload)
+	enResp.Body.Close()
+	if enResp.StatusCode != http.StatusOK {
+		t.Fatalf("en-US status = %d, want 200", enResp.StatusCode)
+	}
+	if strings.Contains(enPayload.CLICommand, "--lang") {
+		t.Errorf("default en-US CLI command should omit --lang: %q", enPayload.CLICommand)
+	}
+
+	// Fetch fa-IR -> 2nd upstream call (cache isolated by lang), includes --lang fa-IR.
+	faResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/fetch?id=tt0133093&lang=FA-ir", nil))
+	if err != nil {
+		t.Fatalf("GET /api/fetch fa-IR failed: %v", err)
+	}
+	var faPayload fetchResponse
+	_ = json.NewDecoder(faResp.Body).Decode(&faPayload)
+	faResp.Body.Close()
+	if faResp.StatusCode != http.StatusOK {
+		t.Fatalf("fa-IR status = %d, want 200", faResp.StatusCode)
+	}
+	if !strings.Contains(faPayload.CLICommand, "--lang fa-IR") {
+		t.Errorf("fa-IR CLI command = %q, want --lang fa-IR", faPayload.CLICommand)
+	}
+
+	// /api/nfo?id=tt0133093&lang=fa-IR hits cache (still 2 upstream calls).
+	nfoResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/nfo?id=tt0133093&lang=fa-IR", nil))
+	if err != nil {
+		t.Fatalf("GET /api/nfo fa-IR failed: %v", err)
+	}
+	nfoResp.Body.Close()
+	if nfoResp.StatusCode != http.StatusOK {
+		t.Fatalf("nfo fa-IR status = %d, want 200", nfoResp.StatusCode)
+	}
+	if got := provider.fetchCount.Load(); got != 2 {
+		t.Fatalf("upstream fetchCount = %d, want 2", got)
+	}
+
+	// /api/providers returns supported languages.
+	provResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/providers", nil))
+	if err != nil {
+		t.Fatalf("GET /api/providers failed: %v", err)
+	}
+	var provPayload struct {
+		Languages []service.LanguageInfo `json:"languages"`
+	}
+	_ = json.NewDecoder(provResp.Body).Decode(&provPayload)
+	provResp.Body.Close()
+	if len(provPayload.Languages) != 8 {
+		t.Fatalf("len(languages) = %d, want 8", len(provPayload.Languages))
+	}
+}

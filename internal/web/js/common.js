@@ -44,35 +44,69 @@
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
-  function buildTitleUrl(id, provider, mediaType) {
+  const DEFAULT_LANG = 'en-US';
+  const LANG_STORAGE_KEY = 'metanfo_lang';
+
+  function getPreferredLang() {
+    try {
+      const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved) return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return DEFAULT_LANG;
+  }
+
+  function setPreferredLang(lang) {
+    const val = (lang || '').trim() || DEFAULT_LANG;
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, val);
+    } catch {
+      // Ignore storage access errors
+    }
+    return val;
+  }
+
+  function appendLangParam(params, lang) {
+    const resolved = (lang || getPreferredLang() || DEFAULT_LANG).trim();
+    if (resolved && resolved !== DEFAULT_LANG) {
+      params.set('lang', resolved);
+    }
+  }
+
+  function buildTitleUrl(id, provider, mediaType, lang) {
     const params = new URLSearchParams();
     if (id) params.set('id', id);
     if (provider) params.set('provider', provider);
     if (mediaType) params.set('type', mediaType);
+    appendLangParam(params, lang);
     return `/title?${params.toString()}`;
   }
 
-  function buildSearchUrl(q, provider, mediaType) {
+  function buildSearchUrl(q, provider, mediaType, lang) {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     if (provider) params.set('provider', provider);
     if (mediaType) params.set('type', mediaType);
+    appendLangParam(params, lang);
     return `/search?${params.toString()}`;
   }
 
-  function buildNFOUrl(id, provider, mediaType) {
+  function buildNFOUrl(id, provider, mediaType, lang) {
     const params = new URLSearchParams();
     if (id) params.set('id', id);
     if (provider) params.set('provider', provider);
     if (mediaType) params.set('type', mediaType);
+    appendLangParam(params, lang);
     return `/api/nfo?${params.toString()}`;
   }
 
-  function buildBundleUrl(id, provider, mediaType) {
+  function buildBundleUrl(id, provider, mediaType, lang) {
     const params = new URLSearchParams();
     if (id) params.set('id', id);
     if (provider) params.set('provider', provider);
     if (mediaType) params.set('type', mediaType);
+    appendLangParam(params, lang);
     return `/api/bundle?${params.toString()}`;
   }
 
@@ -422,7 +456,22 @@
     const input = document.getElementById('omnibar-input');
     const providerSelect = document.getElementById('omnibar-provider');
     const typeSelect = document.getElementById('omnibar-type');
+    const langSelect = document.getElementById('omnibar-lang');
     if (!form || !input) return;
+
+    if (langSelect) {
+      const urlLang = new URLSearchParams(window.location.search).get('lang');
+      const initialLang = urlLang || getPreferredLang();
+      if (Array.from(langSelect.options).some((o) => o.value === initialLang)) {
+        langSelect.value = initialLang;
+      }
+      if (urlLang) {
+        setPreferredLang(langSelect.value);
+      }
+      langSelect.addEventListener('change', () => {
+        setPreferredLang(langSelect.value);
+      });
+    }
 
     input.addEventListener('input', updateOmnibarMode);
 
@@ -431,15 +480,16 @@
       const raw = input.value.trim();
       const provider = providerSelect ? providerSelect.value : '';
       const mediaType = typeSelect ? typeSelect.value : '';
+      const lang = langSelect ? langSelect.value : getPreferredLang();
       if (!raw) {
         showToast('Enter a title to search or paste a URL / ID to fetch.', 'warning');
         input.focus();
         return;
       }
       if (isDirectFetchInput(raw)) {
-        window.location.href = buildTitleUrl(raw, provider, mediaType);
+        window.location.href = buildTitleUrl(raw, provider, mediaType, lang);
       } else {
-        window.location.href = buildSearchUrl(raw, provider, mediaType);
+        window.location.href = buildSearchUrl(raw, provider, mediaType, lang);
       }
     });
   }
@@ -481,6 +531,8 @@
     formatRuntime,
     formatVotes,
     getInitials,
+    getPreferredLang,
+    setPreferredLang,
     buildTitleUrl,
     buildSearchUrl,
     buildNFOUrl,

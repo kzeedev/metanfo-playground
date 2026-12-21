@@ -200,13 +200,13 @@
     els.copyJsonBtn.classList.toggle('hidden', tabName !== 'json');
   }
 
-  function populateDetail(id, provider, mediaType, payload) {
+  function populateDetail(id, provider, mediaType, lang, payload) {
     const m = payload.media || {};
     const artworks = m.artworks || {};
     const resolvedProvider = payload.provider || provider || '';
     const resolvedType = m.type || mediaType || '';
-    const nfoHref = ui.buildNFOUrl(id, resolvedProvider, resolvedType);
-    const bundleHref = ui.buildBundleUrl(id, resolvedProvider, resolvedType);
+    const nfoHref = ui.buildNFOUrl(id, resolvedProvider, resolvedType, lang);
+    const bundleHref = ui.buildBundleUrl(id, resolvedProvider, resolvedType, lang);
 
     activeDetail = {
       nfoXml: payload.nfo_xml || '',
@@ -386,16 +386,24 @@
     const id = (params.get('id') || '').trim();
     const provider = (params.get('provider') || '').trim();
     const mediaType = (params.get('type') || '').trim();
+    const lang = (params.get('lang') || ui.getPreferredLang()).trim();
 
     const input = document.getElementById('omnibar-input');
     const providerSelect = document.getElementById('omnibar-provider');
     const typeSelect = document.getElementById('omnibar-type');
+    const langSelect = document.getElementById('omnibar-lang');
     if (input && id) input.value = id;
     if (providerSelect && provider) providerSelect.dataset.initialValue = provider;
     if (typeSelect && mediaType) typeSelect.value = mediaType;
 
     ui.initCommon();
     initEvents();
+
+    if (langSelect && id) {
+      langSelect.addEventListener('change', () => {
+        window.location.href = ui.buildTitleUrl(id, provider, mediaType, langSelect.value);
+      });
+    }
 
     if (!id) {
       showError("Missing required 'id' query parameter.");
@@ -407,9 +415,10 @@
       apiParams.set('id', id);
       if (provider) apiParams.set('provider', provider);
       if (mediaType) apiParams.set('type', mediaType);
+      if (lang && lang !== 'en-US') apiParams.set('lang', lang);
 
       const data = await ui.apiGet(`/api/fetch?${apiParams.toString()}`);
-      populateDetail(id, provider, mediaType, data);
+      populateDetail(id, provider, mediaType, lang, data);
     } catch (err) {
       showError(err.message || 'Could not fetch metadata for this item.');
     }

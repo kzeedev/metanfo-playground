@@ -168,6 +168,7 @@ func (a *API) Health(c fiber.Ctx) error {
 func (a *API) Providers(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"providers": a.svc.Providers(),
+		"languages": service.SupportedLanguages(),
 	})
 }
 
@@ -227,8 +228,13 @@ func (a *API) Search(c fiber.Ctx) error {
 		return writeError(c, fiber.StatusBadRequest, err.Error())
 	}
 
+	lang, err := parseLanguage(c.Query("lang"))
+	if err != nil {
+		return writeError(c, fiber.StatusBadRequest, err.Error())
+	}
+
 	providerName := strings.TrimSpace(c.Query("provider"))
-	results, err := a.svc.Search(c.Context(), query, providerName, mediaType)
+	results, err := a.svc.Search(c.Context(), query, providerName, mediaType, lang)
 	if err != nil {
 		return handleServiceError(c, err)
 	}
@@ -262,8 +268,13 @@ func (a *API) Fetch(c fiber.Ctx) error {
 		return writeError(c, fiber.StatusBadRequest, err.Error())
 	}
 
+	lang, err := parseLanguage(c.Query("lang"))
+	if err != nil {
+		return writeError(c, fiber.StatusBadRequest, err.Error())
+	}
+
 	providerName := strings.TrimSpace(c.Query("provider"))
-	res, err := a.svc.FetchAndTrack(c.Context(), id, providerName, mediaType)
+	res, err := a.svc.FetchAndTrack(c.Context(), id, providerName, mediaType, lang)
 	if err != nil {
 		return handleServiceError(c, err)
 	}
@@ -287,8 +298,13 @@ func (a *API) NFO(c fiber.Ctx) error {
 		return writeError(c, fiber.StatusBadRequest, err.Error())
 	}
 
+	lang, err := parseLanguage(c.Query("lang"))
+	if err != nil {
+		return writeError(c, fiber.StatusBadRequest, err.Error())
+	}
+
 	providerName := strings.TrimSpace(c.Query("provider"))
-	res, err := a.svc.Fetch(c.Context(), id, providerName, mediaType)
+	res, err := a.svc.Fetch(c.Context(), id, providerName, mediaType, lang)
 	if err != nil {
 		return handleServiceError(c, err)
 	}
@@ -314,8 +330,13 @@ func (a *API) Bundle(c fiber.Ctx) error {
 		return writeError(c, fiber.StatusBadRequest, err.Error())
 	}
 
+	lang, err := parseLanguage(c.Query("lang"))
+	if err != nil {
+		return writeError(c, fiber.StatusBadRequest, err.Error())
+	}
+
 	providerName := strings.TrimSpace(c.Query("provider"))
-	res, err := a.svc.Fetch(c.Context(), id, providerName, mediaType)
+	res, err := a.svc.Fetch(c.Context(), id, providerName, mediaType, lang)
 	if err != nil {
 		return handleServiceError(c, err)
 	}
@@ -756,6 +777,14 @@ func matchesDomainList(host string, domains []string) bool {
 		}
 	}
 	return false
+}
+
+func parseLanguage(raw string) (string, error) {
+	lang, ok := service.NormalizeLanguage(raw)
+	if !ok {
+		return "", fmt.Errorf("unsupported lang %q", raw)
+	}
+	return lang, nil
 }
 
 func parseMediaType(raw string) (metanfo.MediaType, error) {

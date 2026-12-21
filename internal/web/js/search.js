@@ -18,15 +18,23 @@
     const query = (params.get('q') || '').trim();
     const provider = (params.get('provider') || '').trim();
     const mediaType = (params.get('type') || '').trim();
+    const lang = (params.get('lang') || ui.getPreferredLang()).trim();
 
     const input = document.getElementById('omnibar-input');
     const providerSelect = document.getElementById('omnibar-provider');
     const typeSelect = document.getElementById('omnibar-type');
+    const langSelect = document.getElementById('omnibar-lang');
     if (input) input.value = query;
     if (providerSelect && provider) providerSelect.dataset.initialValue = provider;
     if (typeSelect && mediaType) typeSelect.value = mediaType;
 
     const providersPromise = ui.initCommon();
+
+    if (langSelect && query) {
+      langSelect.addEventListener('change', () => {
+        window.location.href = ui.buildSearchUrl(query, provider, mediaType, langSelect.value);
+      });
+    }
 
     if (!query) {
       els.skeleton.classList.add('hidden');
@@ -45,6 +53,7 @@
       apiParams.set('q', query);
       if (provider) apiParams.set('provider', provider);
       if (mediaType) apiParams.set('type', mediaType);
+      if (lang && lang !== 'en-US') apiParams.set('lang', lang);
 
       const [data, providers] = await Promise.all([
         ui.apiGet(`/api/search?${apiParams.toString()}`),

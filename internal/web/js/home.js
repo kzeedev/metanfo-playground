@@ -90,8 +90,16 @@
         genresEl.classList.add('flex');
       }
 
-      slide.querySelector('[data-hero-inspect-link]').href = ui.buildTitleUrl(item.id, item.provider, m.type || '');
-      slide.querySelector('[data-hero-download-link]').href = ui.buildBundleUrl(item.id, item.provider, m.type || '');
+      const inspectLink = slide.querySelector('[data-hero-inspect-link]');
+      const downloadLink = slide.querySelector('[data-hero-download-link]');
+      inspectLink.dataset.id = item.id || '';
+      inspectLink.dataset.provider = item.provider || '';
+      inspectLink.dataset.type = m.type || '';
+      downloadLink.dataset.id = item.id || '';
+      downloadLink.dataset.provider = item.provider || '';
+      downloadLink.dataset.type = m.type || '';
+      inspectLink.href = ui.buildTitleUrl(item.id, item.provider, m.type || '');
+      downloadLink.href = ui.buildBundleUrl(item.id, item.provider, m.type || '');
 
       const copyBtn = slide.querySelector('[data-hero-copy-cli]');
       copyBtn.addEventListener('click', () => {
@@ -238,7 +246,24 @@
     }
   }
 
+  function syncHeroLinksLanguage(lang) {
+    if (!els.heroTrack) return;
+    els.heroTrack.querySelectorAll('[data-hero-inspect-link]').forEach((a) => {
+      a.href = ui.buildTitleUrl(a.dataset.id || '', a.dataset.provider || '', a.dataset.type || '', lang);
+    });
+    els.heroTrack.querySelectorAll('[data-hero-download-link]').forEach((a) => {
+      a.href = ui.buildBundleUrl(a.dataset.id || '', a.dataset.provider || '', a.dataset.type || '', lang);
+    });
+  }
+
   function initHeroEvents() {
+    const langSelect = document.getElementById('omnibar-lang');
+    if (langSelect) {
+      langSelect.addEventListener('change', () => {
+        syncHeroLinksLanguage(langSelect.value);
+      });
+    }
+
     if (!els.heroTrack) return;
     let rafPending = false;
     els.heroTrack.addEventListener('scroll', () => {
